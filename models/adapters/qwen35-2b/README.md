@@ -12,12 +12,13 @@ roles in the current server experiment:
 All three adapters share the reviewed Qwen3.5-2B base model fingerprint
 `68836f46a9b93cac47f9b11513b871a61f631150d9aa85e070b738ef7a6cbee7`.
 
-The Binder role remains configured separately through the DeepSeek endpoint.
+The Binder role remains configured separately through the project's external
+OpenAI-compatible model endpoint.
 The adapter directories contain the PEFT weights and serving metadata; the
 base model and tokenizer are selected by the serving configuration.
 
 The `binder/` directory is an intentionally empty future slot. The current
-test profile routes Binder to DeepSeek; a future four-role profile can add a
+test profile routes Binder to the external model; a future four-role profile can add a
 reviewed Binder adapter once it has been trained and validated.
 
 ## Reproducible serving
@@ -32,7 +33,8 @@ Install the serving requirements into the same YiGraph environment with
 `YIGRAPH_QWEN35_PYTHON=/path/to/yigraph/bin/python
 scripts/install_qwen35_adapter_server.sh`. Copy
 `config/qwen35-adapters.env.example` to `config/qwen35-adapters.env`, fill in
-the base-model path and DeepSeek key, then start
+the base-model path and external-model credentials in the project's original
+configuration, then start
 `scripts/run_qwen35_adapters.sh`. Run
 `scripts/check_qwen35_adapters.py` against the service before starting a
 YiGraph evaluation. The environment itself, CUDA libraries, and base model

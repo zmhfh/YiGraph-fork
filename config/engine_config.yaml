@@ -10,7 +10,11 @@ execution:
     record_dag: true
 reasoner:
   react:
-    adapters: {}
+    adapters:
+      decision: qwen_decision
+      binder: null
+      observer: qwen_observer
+      writer: qwen_writer
   llm:
     provider: openai
     ollama:
@@ -19,12 +23,26 @@ reasoner:
       timeout: 150000
       port: 11434
     openai:
-      base_url: https://api.deepseek.com/
+      # Existing external model configuration; Binder uses these fields.
+      base_url: https://api.example.com/v1
       api_key: ''
-      model: deepseek-flash
+      model: external-model
+      temperature: 0.0
     backend: {}
     default_adapter: null
-    adapters: {}
+    adapters:
+      qwen_decision:
+        base_url: http://127.0.0.1:18080/v1/
+        api_key: local-qwen-adapters
+        model: decision
+      qwen_observer:
+        base_url: http://127.0.0.1:18080/v1/
+        api_key: local-qwen-adapters
+        model: observer
+      qwen_writer:
+        base_url: http://127.0.0.1:18080/v1/
+        api_key: local-qwen-adapters
+        model: writer
 retrieval:
   database:
     vector:
