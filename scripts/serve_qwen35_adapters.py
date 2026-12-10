@@ -21,6 +21,10 @@ import torch
 from peft import PeftModel
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
+# One shared generation ceiling keeps every role aligned with the largest
+# training budget (decision uses 13,312 tokens).
+DEFAULT_MAX_NEW_TOKENS = 16384
+
 try:
     # Qwen3.5 PEFT checkpoints target the language model nested inside the
     # conditional-generation class (``model.language_model.layers``).  The
@@ -81,7 +85,9 @@ class AdapterService:
             if suffix in self.adapters:
                 adapter = suffix
         if adapter not in self.adapters: raise ValueError(f"Unknown lora_name: {adapter!r}")
-        messages = body.get("messages") or []; max_tokens = min(max(int(body.get("max_tokens", 4096)), 1), 16384)
+        messages = body.get("messages") or []
+        requested_max_tokens = int(body.get("max_tokens") or DEFAULT_MAX_NEW_TOKENS)
+        max_tokens = min(max(requested_max_tokens, 1), DEFAULT_MAX_NEW_TOKENS)
         try:
             encoded = self.tokenizer.apply_chat_template(messages, tokenize=True, add_generation_prompt=True, return_tensors="pt", enable_thinking=False)
         except TypeError:
@@ -100,7 +106,9 @@ class AdapterService:
                 generated = self.model.generate(**encoded, do_sample=False, max_new_tokens=max_tokens, eos_token_id=self.tokenizer.eos_token_id, pad_token_id=self.tokenizer.pad_token_id)
             elapsed = time.monotonic() - started
         output_tokens = generated[0, input_length:]; text = self.tokenizer.decode(output_tokens, skip_special_tokens=True)
-        return {"id":"chatcmpl-yigraph-"+uuid.uuid4().hex,"object":"chat.completion","created":int(time.time()),"model":body.get("model","qwen35-2b"),"choices":[{"index":0,"message":{"role":"assistant","content":text},"finish_reason":"stop"}],"usage":{"prompt_tokens":input_length,"completion_tokens":int(output_tokens.shape[0]),"total_tokens":input_length+int(output_tokens.shape[0])},"yigraph":{"adapter":adapter,"elapsed_seconds":round(elapsed,4)}}
+        completion_tokens = int(output_tokens.shape[0])
+        finish_reason = "stop" if completion_tokens < max_tokens else "length"
+        return {"id":"chatcmpl-yigraph-"+uuid.uuid4().hex,"object":"chat.completion","created":int(time.time()),"model":body.get("model","qwen35-2b"),"choices":[{"index":0,"message":{"role":"assistant","content":text},"finish_reason":finish_reason}],"usage":{"prompt_tokens":input_length,"completion_tokens":completion_tokens,"total_tokens":input_length+completion_tokens},"yigraph":{"adapter":adapter,"max_new_tokens":max_tokens,"elapsed_seconds":round(elapsed,4)}}
 
 def handler_for(service: AdapterService):
     class Handler(BaseHTTPRequestHandler):
