@@ -155,3 +155,4 @@ node_modules
 
 # Local ReAct execution records (goals, observations and artifacts).
 /output/react-runs/
+config/qwen35-adapters.env

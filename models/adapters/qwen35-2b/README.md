@@ -30,8 +30,9 @@ and `writer`. YiGraph selects one by sending the adapter name in the OpenAI
 
 Install the serving requirements into the same YiGraph environment with
 `YIGRAPH_QWEN35_PYTHON=/path/to/yigraph/bin/python
-scripts/install_qwen35_adapter_server.sh`. Then set
-`YIGRAPH_QWEN35_BASE_MODEL` and start
+scripts/install_qwen35_adapter_server.sh`. Copy
+`config/qwen35-adapters.env.example` to `config/qwen35-adapters.env`, fill in
+the base-model path and DeepSeek key, then start
 `scripts/run_qwen35_adapters.sh`. Run
 `scripts/check_qwen35_adapters.py` against the service before starting a
 YiGraph evaluation. The environment itself, CUDA libraries, and base model
