@@ -440,12 +440,22 @@ class Neo4jGraphLoader:
                 if vertex_configs:
                     vertex_type = vertex_configs[0].get('type', 'Node').capitalize()
                     query_field = vertex_configs[0].get('query_field')
-                    if isinstance(query_field, list):
-                        field_names = ', '.join([f"n.{f}" for f in query_field])
-                    else:
-                        field_names = f"n.{query_field}"
-                    
-                    result = session.run(f"MATCH (n:{vertex_type}) RETURN n.node_key, {field_names} LIMIT 5")
+                    query_fields = (
+                        query_field if isinstance(query_field, list) else [query_field]
+                    )
+                    query_fields = list(dict.fromkeys(
+                        field for field in query_fields if field
+                    ))
+                    projections = ["n.node_key AS node_key"]
+                    for index, field in enumerate(query_fields):
+                        quoted_field = "`" + str(field).replace("`", "``") + "`"
+                        projections.append(
+                            f"n.{quoted_field} AS query_field_{index}"
+                        )
+                    result = session.run(
+                        f"MATCH (n:{vertex_type}) "
+                        f"RETURN {', '.join(projections)} LIMIT 5"
+                    )
                     logger.info(f"示例{vertex_type}节点的node_key:")
                     for record in result:
                         logger.info(f"  {dict(record)}")

@@ -68,3 +68,27 @@ def test_schema_permission_errors_are_reported():
     version.single.return_value = {"version": "3.5.25"}
     session.run.side_effect = [version, forbidden]
     assert not loader.create_constraints_and_indexes([{"type": "account", "id_field": "acct_id"}])
+
+
+def test_verify_data_aliases_query_field_equal_to_node_key():
+    pytest.importorskip("pandas")
+    pytest.importorskip("neo4j")
+    from aag.computing_engine.graph_query.load_data_into_neo4j import Neo4jGraphLoader
+
+    loader = Neo4jGraphLoader.__new__(Neo4jGraphLoader)
+    loader.driver = MagicMock()
+    session = loader.driver.session.return_value.__enter__.return_value
+    count_result = MagicMock()
+    count_result.single.return_value = {"count": 1}
+    sample_rows = iter([{"node_key": "arxiv:1", "query_field_0": "arxiv:1"}])
+    session.run.side_effect = [count_result, sample_rows]
+
+    assert loader.verify_data(
+        [{"type": "paper", "query_field": "node_key"}],
+        [],
+    )
+    sample_query = session.run.call_args_list[1].args[0]
+    assert (
+        "RETURN n.node_key AS node_key, n.`node_key` AS query_field_0"
+        in sample_query
+    )
