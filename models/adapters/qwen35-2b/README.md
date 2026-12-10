@@ -16,7 +16,9 @@ The Binder role remains configured separately through the DeepSeek endpoint.
 The adapter directories contain the PEFT weights and serving metadata; the
 base model and tokenizer are selected by the serving configuration.
 
-The `binder/` directory is an intentionally empty future slot. The current test profile routes Binder to DeepSeek; the neutral four-role configuration routes it to `qwen_binder` once that adapter is trained.
+The `binder/` directory is an intentionally empty future slot. The current
+test profile routes Binder to DeepSeek; a future four-role profile can add a
+reviewed Binder adapter once it has been trained and validated.
 
 ## Reproducible serving
 
