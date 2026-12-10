@@ -1,0 +1,53 @@
+# Deterministic questions for the public Karate Club graph benchmark.
+# Expected values were independently calculated with NetworkX 3.5.
+dataset: KarateClub
+source:
+  name: Zachary's Karate Club
+  networkx_reference: https://networkx.org/documentation/stable/reference/generated/networkx.generators.social.karate_club_graph.html
+  original_reference: https://doi.org/10.1016/0378-8733(77)90021-7
+questions:
+- id: graph_size
+  question: How many nodes and edges are in the KarateClub graph?
+  verifier: graph_size
+  expected:
+    nodes: 34
+    edges: 78
+- id: connected_components
+  question: How many connected components does the KarateClub graph contain?
+  verifier: connected_components
+  expected: 1
+- id: shortest_path
+  question: What is the shortest path from node 0 to node 33?
+  verifier: shortest_path
+  expected:
+  - '0'
+  - '8'
+  - '33'
+- id: pagerank_top5
+  question: Which five nodes have the highest PageRank scores?
+  verifier: pagerank_top5
+  expected:
+  - node: '33'
+    score: 0.09698041880501741
+  - node: '0'
+    score: 0.08850807396280012
+  - node: '32'
+    score: 0.07592643687005646
+  - node: '2'
+    score: 0.06276686454603017
+  - node: '1'
+    score: 0.057414840497110056
+- id: degree_centrality_top5
+  question: Which five nodes have the highest degree centrality?
+  verifier: degree_centrality_top5
+  expected:
+  - node: '33'
+    score: 0.5151515151515151
+  - node: '0'
+    score: 0.48484848484848486
+  - node: '32'
+    score: 0.36363636363636365
+  - node: '2'
+    score: 0.30303030303030304
+  - node: '1'
+    score: 0.2727272727272727

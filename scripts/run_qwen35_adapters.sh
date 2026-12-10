@@ -21,11 +21,16 @@ DEVICE="${YIGRAPH_QWEN35_DEVICE:-cuda:0}"
 HOST="${YIGRAPH_QWEN35_HOST:-127.0.0.1}"
 PORT="${YIGRAPH_QWEN35_PORT:-18080}"
 
-exec "${PYTHON_BIN}" "${SCRIPT_DIR}/serve_qwen35_adapters.py" \
-  --base-model "${BASE_MODEL}" \
-  --decision-adapter "${ADAPTER_ROOT}/decision" \
-  --observer-adapter "${ADAPTER_ROOT}/observer" \
-  --writer-adapter "${ADAPTER_ROOT}/writer" \
-  --device "${DEVICE}" \
-  --host "${HOST}" \
+ARGS=(
+  --base-model "${BASE_MODEL}"
+  --decision-adapter "${ADAPTER_ROOT}/decision"
+  --observer-adapter "${ADAPTER_ROOT}/observer"
+  --writer-adapter "${ADAPTER_ROOT}/writer"
+  --device "${DEVICE}"
+  --host "${HOST}"
   --port "${PORT}"
+)
+if [[ "${YIGRAPH_QWEN35_ENABLE_BINDER:-0}" == "1" ]]; then
+  ARGS+=(--binder-adapter "${YIGRAPH_QWEN35_BINDER_ADAPTER:-${ADAPTER_ROOT}/binder}")
+fi
+exec "${PYTHON_BIN}" "${SCRIPT_DIR}/serve_qwen35_adapters.py" "${ARGS[@]}"

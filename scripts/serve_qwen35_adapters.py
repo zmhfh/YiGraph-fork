@@ -3,8 +3,8 @@
 
 The script uses only the Python standard library for HTTP. Run it with the
 same torch/transformers/peft environment used to train the adapters so PEFT
-checkpoint keys are interpreted consistently. Binder is intentionally absent;
-YiGraph routes that role to its configured external model.
+checkpoint keys are interpreted consistently. An optional Binder adapter can
+share the same base model; enable it explicitly for the experimental four-role profile.
 """
 from __future__ import annotations
 import argparse
@@ -121,6 +121,24 @@ def handler_for(service: AdapterService):
     return Handler
 
 def main():
-    parser=argparse.ArgumentParser(); parser.add_argument("--base-model",type=Path,required=True); parser.add_argument("--decision-adapter",type=Path,required=True); parser.add_argument("--observer-adapter",type=Path,required=True); parser.add_argument("--writer-adapter",type=Path,required=True); parser.add_argument("--device",default="cuda:0"); parser.add_argument("--host",default="127.0.0.1"); parser.add_argument("--port",type=int,default=18080); args=parser.parse_args()
-    service=AdapterService(args.base_model,{"decision":args.decision_adapter.resolve(),"observer":args.observer_adapter.resolve(),"writer":args.writer_adapter.resolve()},args.device); ThreadingHTTPServer((args.host,args.port),handler_for(service)).serve_forever()
-if __name__=="__main__": main()
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--base-model", type=Path, required=True)
+    parser.add_argument("--decision-adapter", type=Path, required=True)
+    parser.add_argument("--observer-adapter", type=Path, required=True)
+    parser.add_argument("--writer-adapter", type=Path, required=True)
+    parser.add_argument("--binder-adapter", type=Path, help="Optional Binder LoRA for a four-role service")
+    parser.add_argument("--device", default="cuda:0")
+    parser.add_argument("--host", default="127.0.0.1")
+    parser.add_argument("--port", type=int, default=18080)
+    args = parser.parse_args()
+    adapters = {"decision": args.decision_adapter.resolve(),
+                "observer": args.observer_adapter.resolve(),
+                "writer": args.writer_adapter.resolve()}
+    if args.binder_adapter is not None:
+        adapters["binder"] = args.binder_adapter.resolve()
+    service = AdapterService(args.base_model, adapters, args.device)
+    ThreadingHTTPServer((args.host, args.port), handler_for(service)).serve_forever()
+
+
+if __name__ == "__main__":
+    main()

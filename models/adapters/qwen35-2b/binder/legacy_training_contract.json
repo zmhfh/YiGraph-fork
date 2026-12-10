@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "role": "binder",
+  "base_fingerprint": "68836f46a9b93cac47f9b11513b871a61f631150d9aa85e070b738ef7a6cbee7",
+  "enable_thinking": false,
+  "format": "PEFT LoRA",
+  "projection": {
+    "version": "yigraph-binder-multitask-v1",
+    "implementation": "aag/engine/binder_adapter_contract.py"
+  },
+  "supported_tasks": [
+    "input_refs",
+    "extract_parameters",
+    "map_parameters",
+    "postprocess_result",
+    "convert_graph",
+    "select_graph_base"
+  ],
+  "files": {
+    "adapter_model.safetensors": {
+      "sha256": "afaba2f19240889c05195bbbb9ad90cb92f0a6a18f8b435b26fd70dc65b923b7",
+      "bytes": 67332688
+    },
+    "chat_template.jinja": {
+      "sha256": "273d8e0e683b885071fb17e08d71e5f2a5ddfb5309756181681de4f5a1822d80",
+      "bytes": 7755
+    },
+    "adapter_config.json": {
+      "sha256": "d6252eb861bb09f6f0b31786a42bd4c34bb4e788de77603abcf790080be9ce2e",
+      "bytes": 1189
+    },
+    "tokenizer.json": {
+      "sha256": "06b9509352d2af50381ab2247e083b80d32d5c0aba91c272ca9ff729b6a0e523",
+      "bytes": 19989325
+    },
+    "base_identity.json": {
+      "sha256": "380a07b5068e43adbeb32977b0c95356acc9b0f5910f2c67fc605cbbb44a09dc",
+      "bytes": 2147
+    },
+    "tokenizer_config.json": {
+      "sha256": "1ec445f87ae14b966ca02c851bfc81a05979f05533ce5441be27915d49bb9cd9",
+      "bytes": 1191
+    }
+  },
+  "source_run": "/home/hdd/fuzq/binder_join_parameter_training_20261203/runs/join-repair-j1w4vp_0"
+}

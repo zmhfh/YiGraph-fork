@@ -1,0 +1,63 @@
+# Experimental four-role profile; see models/adapters/qwen35-2b/binder/README.md
+version: 2.0.0
+mode: react
+execution:
+  mode: react
+  react:
+    max_steps: 16
+    max_retries_per_action: 2
+    observation_chars: 6000
+    timeout_seconds: 600
+    record_dag: true
+reasoner:
+  react:
+    adapters:
+      decision: qwen_decision
+      binder: qwen_binder
+      observer: qwen_observer
+      writer: qwen_writer
+  llm:
+    provider: openai
+    openai:
+      base_url: http://127.0.0.1:18080/v1/
+      api_key: local-qwen-adapters
+      model: qwen35-2b
+      temperature: 0.0
+    adapters:
+      qwen_decision:
+        model: decision
+      qwen_observer:
+        model: observer
+      qwen_writer:
+        model: writer
+      qwen_binder:
+        model: binder
+    default_adapter: null
+retrieval:
+  database:
+    graph:
+      space_name: ArxivCitations2005
+      server_ip: 127.0.0.1
+      server_port: '9669'
+    vector:
+      collection_name: graphllm_collection
+      dim: 1024
+      host: 127.0.0.1
+      port: 19530
+    neo4j:
+      enabled: true
+      uri: bolt://127.0.0.1:7687
+      user: neo4j
+      password: ''
+      password_file: ~/.config/yigraph/neo4j.password
+  embedding:
+    model_name: BAAI/bge-large-en-v1.5
+    batch_size: 20
+    device: cpu
+  rag:
+    graph: {}
+    vector: {}
+monitoring:
+  enabled: true
+output:
+  format: text

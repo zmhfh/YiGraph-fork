@@ -1,0 +1,49 @@
+{
+  "run": "/home/hdd/fuzq/binder_join_parameter_training_20261203/runs/join-repair-j1w4vp_0",
+  "model": "/home/fuzq/LLaMA-Factory/models/Qwen3.5-2B",
+  "source_adapter": "/home/hdd/fuzq/binder-source-repair-backup/source-repair-b6otk0_3/adapter",
+  "source_adapter_sha256": "3038ee20f4062cffd39850e7cbcf891a65df1ee78a1f76f8aa9a5511ee162fa2",
+  "output_adapter": "/home/hdd/fuzq/binder_join_parameter_training_20261203/runs/join-repair-j1w4vp_0/adapter",
+  "gpu_uuid": "GPU-25553856-0df1-8e12-e1b7-668849146267",
+  "gpu_index_when_prepared": 3,
+  "train_rows": 3840,
+  "new_rows": 1920,
+  "replay_rows": 1920,
+  "val_rows": 336,
+  "heldout_new_test_rows": 240,
+  "learning_rate": 2e-05,
+  "epochs": 1,
+  "expected_optimizer_steps": 480,
+  "token_lengths": {
+    "train": {
+      "rows": 3840,
+      "max_tokens_with_margin": 1164,
+      "max_target_tokens": 272
+    },
+    "val": {
+      "rows": 336,
+      "max_tokens_with_margin": 1161,
+      "max_target_tokens": 272
+    },
+    "test": {
+      "rows": 240,
+      "max_tokens_with_margin": 1164,
+      "max_target_tokens": 151
+    }
+  },
+  "data_manifest_sha256": "fb7745a9a4839fb657f5019a63f6d845cc1feac662c5e824cbc691a5ac2a2e2e",
+  "runtime_contract_sha256": {
+    "aag/engine/parameter_binding.py": "174e7ba3de1634948d22555965a62f796b931adc638957e9e6038aab31700107",
+    "aag/engine/graph_binding.py": "24369b39b2d1ecca9c315cb480a87f3553bad002c5433b8d38c4ca644eb19e7e",
+    "aag/engine/graph_conversion_contract.py": "d6f837b588c177ceeb8b520412a0d8ca396983d1d8cfcd84d7a5c7307237f289",
+    "aag/engine/result_contract.py": "d0ed0ae3c1ad69bc6891e2f23eace470abd0f9a62ea832163a4cbab33c03bcdf",
+    "aag/engine/base_graph_contract.py": "1ef21961c78381bf8a070247a6214e80fa8186ab094a232631e0a6ae36bd340b",
+    "tools/runtime_binder/multitask_worker.py": "8fd9161ad93871a6b251349e13c514da378f1674e8c66277dfc17478faff2565"
+  },
+  "live_adapter_changed": false,
+  "scope": "Continue existing Qwen3.5-2B LoRA on fresh provenance/multi-parent construction examples with six-task replay. Existing 10-graph heldout set remains excluded. Runtime output-scope candidate is isolated for evaluation, not deployed.",
+  "gpu_index_at_submit": 1,
+  "previous_uuid_unavailable_at_submission": "GPU-fea3f3c7-d52f-b315-4926-ed1592a80eae",
+  "shared_with_own_main_api": true,
+  "pytorch_allocator_fraction": 0.6
+}

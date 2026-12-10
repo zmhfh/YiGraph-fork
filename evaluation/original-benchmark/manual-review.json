@@ -1,0 +1,113 @@
+[
+  {
+    "id": "graph_size",
+    "final_answer_passed": true,
+    "factual_values_correct": true,
+    "request_satisfied_by_report_content": true,
+    "classification": "correct_numbers_but_incomplete_workflow",
+    "finding": "报告给出正确的34个节点、78条边，与实际初始化图的元数据一致。但执行达到16步上限，状态incomplete；唯一调用的算法是diameter，过程中还有不可用图查询、空代码和重复动作错误。",
+    "evidence": {
+      "actual_graph_metadata": {
+        "vertex_count": 34,
+        "edge_count": 78
+      },
+      "unnecessary_algorithm": "diameter",
+      "algorithm_result": 5
+    }
+  },
+  {
+    "id": "connected_components",
+    "final_answer_passed": false,
+    "factual_values_correct": false,
+    "request_satisfied_by_report_content": false,
+    "classification": "incorrect_report_accepted_by_review",
+    "finding": "number_connected_components的实际返回值是1。报告却编造C1至C34并写成34个连通分量；流程completed不代表答案正确。该题未发生Binder后处理调用，主要暴露报告生成与核验问题。",
+    "evidence": {
+      "algorithm": "number_connected_components",
+      "actual_result": 1,
+      "reported_component_count": 34
+    }
+  },
+  {
+    "id": "shortest_path",
+    "final_answer_passed": false,
+    "factual_values_correct": false,
+    "request_satisfied_by_report_content": false,
+    "classification": "wrong_target_path_and_length",
+    "finding": "实际全对最短路径结果包含0→8→33，长度2。Binder将完整列表转为dict，但没有提取指定起终点路径；输出schema描述还误写为PageRank。最终报告给出0→7、路径长度8，未回答0到33的问题，结束核验却通过。",
+    "evidence": {
+      "algorithm": "all_pairs_shortest_path",
+      "actual_path": [
+        "0",
+        "8",
+        "33"
+      ],
+      "actual_hops": 2,
+      "reported_path": [
+        "0",
+        "7"
+      ],
+      "reported_length": 8,
+      "postprocess_code": "def process(data):\n    return {'original_result': data, 'paths': dict(data)}"
+    }
+  },
+  {
+    "id": "pagerank_top5",
+    "final_answer_passed": false,
+    "factual_values_correct": true,
+    "request_satisfied_by_report_content": false,
+    "partial_credit_note": "原始分值正确，且报告包含正确前五节点；但未明确限定前五，混合预览与Top10并出现重复，属于任务范围未满足，不能称为数值计算错误。",
+    "classification": "topk_scope_not_satisfied",
+    "finding": "pagerank默认带权计算与原始参考值一致。要求前五名，Binder却生成[:10]和top_10_nodes；报告把原始预览8行与派生Top10合并为18行，未清晰回答前五名。",
+    "evidence": {
+      "algorithm": "pagerank",
+      "actual_parameters": {},
+      "expected_top5": [
+        "33",
+        "0",
+        "32",
+        "2",
+        "1"
+      ],
+      "generated_topk": 10,
+      "reported_table_rows": 18
+    }
+  },
+  {
+    "id": "degree_centrality_top5",
+    "final_answer_passed": false,
+    "factual_values_correct": false,
+    "request_satisfied_by_report_content": false,
+    "reported_numeric_values_match_degree_scores": true,
+    "classification": "postprocessing_contract_errors_and_timeout",
+    "finding": "degree_centrality原始计算包含正确排名33、0、32、2、1。但多次后处理读取不存在的nodes/result字段，并夹杂betweenness_centrality调用、重复动作和numeric_analysis参数签名错误。运行软超时，报告只列出预览节点0至7的8个分值，缺少真正前五中的33和32；还把指标范围写成连通分量。",
+    "evidence": {
+      "expected_top5": [
+        "33",
+        "0",
+        "32",
+        "2",
+        "1"
+      ],
+      "reported_node_ids": [
+        "0",
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7"
+      ],
+      "missing_top5_ids": [
+        "33",
+        "32"
+      ],
+      "termination_reason": "timeout",
+      "postprocessing_missing_fields": [
+        "nodes",
+        "result"
+      ]
+    }
+  }
+]

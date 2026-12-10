@@ -12,14 +12,14 @@ roles in the current server experiment:
 All three adapters share the reviewed Qwen3.5-2B base model fingerprint
 `68836f46a9b93cac47f9b11513b871a61f631150d9aa85e070b738ef7a6cbee7`.
 
-The Binder role remains configured separately through the project's external
-OpenAI-compatible model endpoint.
+The default three-role profile routes Binder to the external endpoint.
+An opt-in four-role profile and experimental Binder weights are now available; see [binder/README.md](binder/README.md).
 The adapter directories contain the PEFT weights and serving metadata; the
 base model and tokenizer are selected by the serving configuration.
 
-The `binder/` directory is an intentionally empty future slot. The current
-test profile routes Binder to the external model; a future four-role profile can add a
-reviewed Binder adapter once it has been trained and validated.
+The `binder/` directory contains the frozen legacy-trained LoRA and its provenance.
+Native-interface continuation and acceptance are pending; the original five-question
+joint benchmark passed 0/5 end to end. It is not a reviewed native Binder release.
 
 ## Reproducible serving
 

@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "role": "binder",
+  "format": "PEFT LoRA",
+  "enable_thinking": false,
+  "base_fingerprint": "68836f46a9b93cac47f9b11513b871a61f631150d9aa85e070b738ef7a6cbee7",
+  "model_alias": "binder",
+  "status": "experimental_native_interface_alignment_pending",
+  "native_prompt_projection": null,
+  "legacy_training_contract_file": "legacy_training_contract.json",
+  "weights_sha256": "afaba2f19240889c05195bbbb9ad90cb92f0a6a18f8b435b26fd70dc65b923b7",
+  "original_five_question_joint_benchmark": {
+    "flow_completed": 3,
+    "report_meets_request": 1,
+    "end_to_end_passed": 0,
+    "total": 5
+  },
+  "note": "The legacy multitask contract is provenance only. This branch routes native Binder prompts directly; it does not install a task-JSON prompt translation bridge. New native-interface continuation weights are not yet available."
+}
