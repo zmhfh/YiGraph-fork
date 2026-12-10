@@ -35,7 +35,7 @@ class QueryRouter:
             },
         ]
 
-        raw = self.reasoner.chat(messages)
+        raw = self.reasoner.chat(messages, adapter=self.reasoner.adapter_for("decision"))
 
         try:
             data = json.loads(raw)
@@ -45,4 +45,4 @@ class QueryRouter:
             qtype = QueryType.GENERAL
             reason = f"Failed to parse LLM output: {raw}"
 
-        return RouteDecision(query_type=qtype, reason=reason)    
+        return RouteDecision(query_type=qtype, reason=reason)

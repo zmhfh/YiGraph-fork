@@ -15,3 +15,11 @@ datasets:
   updated_at: '2024-01-15 10:00:00'
   status: active
   data_path: AMLSim1K
+- id: dataset_karateclub
+  name: KarateClub
+  created_at: '2026-11-10 10:00:00'
+  type: graph
+  description: Zachary's Karate Club graph benchmark for deterministic validation.
+  updated_at: '2026-11-10 10:00:00'
+  status: active
+  data_path: KarateClub

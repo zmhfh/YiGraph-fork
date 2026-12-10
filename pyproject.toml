@@ -34,8 +34,8 @@ engine = [
   "llama-index-embeddings-huggingface==0.5.5",
   "llama-index-embeddings-openai==0.3.1",
   "llama-index-readers-file==0.4.9",
-  "sentence-transformers==5.0.0",
-  "transformers==4.53.1",
+  "sentence-transformers==6.3.0",
+  "transformers==5.26.0",
   "pymilvus>=2.5,<2.6",
   "nebula3-python>=3.8,<4",
   "neo4j>=4.4,<5",
@@ -46,6 +46,11 @@ engine = [
   "beautifulsoup4>=4.13,<5",
   "PyMuPDF>=1.25,<2",
   "markitdown[docx,pdf]>=0.1,<1",
+  "peft==0.21.2",
+  "accelerate==1.15.0",
+  "safetensors==0.8.0",
+  "tokenizers==0.23.3",
+  "torch-geometric==2.6.1",
 ]
 pyg = ["torch>=2.7,<3", "torch-geometric>=2.6,<3"]
 dev = ["build>=1.2", "twine>=6", "pytest>=8"]

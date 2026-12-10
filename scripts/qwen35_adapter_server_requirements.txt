@@ -1,0 +1,24 @@
+# Runtime used by the reviewed Qwen3.5-2B PEFT adapter server.
+#
+# Install torch from the CUDA 12.6 wheel index first (see
+# install_qwen35_adapter_server.sh).  The versions below match the server
+# environment in which the three adapters were trained and smoke-tested.
+transformers==5.26.0
+peft==0.21.2
+accelerate==1.15.0
+safetensors==0.8.0
+tokenizers==0.23.3
+
+# Keep the shared YiGraph MCP/runtime stack aligned with the project's
+# original environment; newer transitive versions can break stdio cleanup.
+mcp==1.16.0
+pydantic==2.11.7
+pydantic-core==2.33.2
+pydantic-settings==2.9.1
+anyio==4.9.0
+starlette==0.48.0
+sse-starlette==3.0.2
+httpx==0.28.1
+httpx-sse==0.4.2
+uvicorn==0.37.0
+torch-geometric==2.6.1

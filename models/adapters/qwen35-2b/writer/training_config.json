@@ -1,0 +1,60 @@
+{
+  "workspace": "/home/hdd/mengx/yigraph-prep/datasets/yigraph-multilora-data-20261208-r2",
+  "model": {
+    "path": "/home/hdd/mengx/yigraph-prep/models/Qwen3.5-2B",
+    "repo_id": "Qwen/Qwen3.5-2B",
+    "identity_manifest": "assets/model-identities/qwen35-2b-v11.json",
+    "dtype": "bfloat16",
+    "quantization": null,
+    "attn_implementation": "sdpa"
+  },
+  "data": {
+    "max_length": 32768,
+    "train_split": "train",
+    "validation_split": "validation",
+    "manifest": "prepared/writer/manifest.json"
+  },
+  "lora": {
+    "r": 16,
+    "alpha": 32,
+    "dropout": 0.05,
+    "target_modules": "language_linear"
+  },
+  "training": {
+    "num_train_epochs": 3,
+    "per_device_train_batch_size": 1,
+    "per_device_eval_batch_size": 1,
+    "gradient_accumulation_steps": 8,
+    "learning_rate": 0.0001,
+    "lr_scheduler_type": "cosine",
+    "warmup_ratio": 0.05,
+    "optim": "adamw_torch",
+    "bf16": true,
+    "fp16": false,
+    "gradient_checkpointing": true,
+    "gradient_checkpointing_kwargs": {
+      "use_reentrant": false
+    },
+    "eval_strategy": "epoch",
+    "prediction_loss_only": true,
+    "load_best_model_at_end": false,
+    "save_strategy": "epoch",
+    "save_total_limit": null,
+    "logging_steps": 1,
+    "report_to": "none",
+    "dataloader_num_workers": 0,
+    "loss_type": "nll",
+    "seed": 42,
+    "data_seed": 42,
+    "eval_accumulation_steps": 1
+  },
+  "output": {
+    "root": "/home/hdd/mengx/yigraph-prep/server/supp07-20261207/records/supp07-writer-r2-v2-20261208/runs"
+  },
+  "generation": {
+    "max_new_tokens": 6144,
+    "do_sample": false
+  },
+  "role": "writer",
+  "config_file": "/home/hdd/mengx/yigraph-prep/datasets/yigraph-multilora-data-20261208-r2/configs/writer.yaml"
+}

@@ -607,6 +607,7 @@ class OpenAIEnv:
         self.temperature = temperature
         self.adapters = adapters or {}
         self.default_adapter = default_adapter
+        self._adapter_clients = {}
 
         openai.api_key = self.api_key
         openai.base_url = self.base_url
@@ -658,6 +659,31 @@ class OpenAIEnv:
             }
         return result
 
+    def _client_for_adapter(self, adapter: Optional[str]):
+        """Use an adapter-specific OpenAI-compatible endpoint when configured.
+
+        A local shared LoRA server and a remote fallback model can therefore
+        coexist in one ReAct run.  ``api_key_env`` keeps credentials out of
+        tracked YAML files.
+        """
+        spec = self._adapter_spec(adapter)
+        if not isinstance(spec, dict):
+            return self.client
+        base_url = spec.get("base_url") or self.base_url
+        api_key = spec.get("api_key")
+        if not api_key and spec.get("api_key_env"):
+            api_key = os.environ.get(spec["api_key_env"])
+        api_key = api_key or self.api_key
+        if base_url == self.base_url and api_key == self.api_key:
+            return self.client
+        key = (base_url, api_key)
+        if key not in self._adapter_clients:
+            self._adapter_clients[key] = openai.OpenAI(
+                base_url=base_url,
+                api_key=api_key,
+            )
+        return self._adapter_clients[key]
+
     def execute_prompt(self, full_prompt: str, parse_json: bool = True,
                        response_format: Optional[Dict] = None,
                        adapter: Optional[str] = None) -> Any:
@@ -693,7 +719,7 @@ class OpenAIEnv:
             flush=True,
         )
         try:
-            response = self.client.chat.completions.create(**request_kwargs)
+            response = self._client_for_adapter(adapter).chat.completions.create(**request_kwargs)
         except Exception as e:
             elapsed = time.perf_counter() - t0
             print(
@@ -757,7 +783,7 @@ class OpenAIEnv:
                 "temperature": self.temperature,
             }
             request_kwargs.update(self._request_overrides(adapter))
-            resp = self.client.chat.completions.create(**request_kwargs)
+            resp = self._client_for_adapter(adapter).chat.completions.create(**request_kwargs)
             text = resp.choices[0].message.content
             elapsed = time.perf_counter() - t0
             olen = len(text) if text else 0
@@ -1012,12 +1038,14 @@ This analysis used graph algorithms to comprehensively assess Anna Lee's money l
             return "Unable to generate answer from the algorithm result."
         return response_text
     
-    def chat(self, messages: list) -> str:
-        response = self.client.chat.completions.create(
-            model=self.model,
-            messages=messages,
-            temperature=self.temperature,
-        )
+    def chat(self, messages: list, adapter: Optional[str] = None) -> str:
+        request_kwargs = {
+            "model": self.model,
+            "messages": messages,
+            "temperature": self.temperature,
+        }
+        request_kwargs.update(self._request_overrides(adapter))
+        response = self._client_for_adapter(adapter).chat.completions.create(**request_kwargs)
         response_text = response.choices[0].message.content
         if not response_text:
             return "Unable to generate answer."
@@ -1611,9 +1639,16 @@ Controller outcome:
             adapter=self.adapter_for("binder"),
         )
 
-    def chat(self, messages: list):
+    def chat(self, messages: list, adapter: Optional[str] = None):
+        if adapter is None:
+            adapter = self.adapter_for("decision")
         if hasattr(self.env, "chat"):
-            return self.env.chat(messages)
+            try:
+                return self.env.chat(messages, adapter=adapter)
+            except TypeError as exc:
+                if "adapter" not in str(exc):
+                    raise
+                return self.env.chat(messages)
         raise NotImplementedError("Underlying environment does not support chat")
 
     def general_query_response(self, query):

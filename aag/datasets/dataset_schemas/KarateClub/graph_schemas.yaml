@@ -1,0 +1,40 @@
+datasets:
+- description: Zachary's Karate Club network, normalized from NetworkX's public karate_club_graph dataset.
+  name: KarateClub
+  create_time: '2026-11-10 10:00:00'
+  graph_status: completed
+  schema:
+    edge:
+    - attribute_fields: []
+      format: csv
+      label_field: type
+      path: ../../data/KarateClub/graph/edges.csv
+      original_path: ../../data/KarateClub/graph/edges.csv
+      source_field: source
+      target_field: target
+      type: friendship
+      weight_field: weight
+    graph:
+      directed: false
+      heterogeneous: false
+      multigraph: false
+      weighted: true
+    graph_store_info:
+      backend: local_csv
+      edge_count: 78
+      space_name: KarateClub
+      status: packaged
+      version: '1.0'
+      vertex_count: 34
+    vertex:
+    - attribute_fields: [club]
+      format: csv
+      id_field: node_id
+      # The existing Web graph view uses label_field as the display/identity
+      # value. Use the unique node id so same-club members are not collapsed.
+      label_field: node_id
+      path: ../../data/KarateClub/graph/nodes.csv
+      original_path: ../../data/KarateClub/graph/nodes.csv
+      query_field: [node_id]
+      type: person
+  type: graph
