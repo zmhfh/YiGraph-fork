@@ -24,6 +24,8 @@ from aag.error_recovery.enhancer import enhance_prompt
 from aag.reasoner.prompt_template.react_prompts import (
     DECISION_INSTRUCTIONS, OBSERVER_INSTRUCTIONS, COMPLETION_INSTRUCTIONS, REPORT_INSTRUCTIONS,
     REPORT_REVIEW_INSTRUCTIONS,
+    RETRIEVAL_COMPLETION_INSTRUCTIONS, RETRIEVAL_REPORT_INSTRUCTIONS,
+    RETRIEVAL_REPORT_REVIEW_INSTRUCTIONS,
     ALGORITHM_POSTPROCESSING_INSTRUCTIONS,
 )
 
@@ -1333,10 +1335,21 @@ Previous extraction errors:
             raise ValueError("Algorithm post-processing must return a JSON object")
         return result
 
-    def react_review_completion(self, goal: str, observations: List[Dict[str, Any]],
-                                artifacts: Dict[str, Any], graph_schema: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    def react_review_completion(
+        self,
+        goal: str,
+        observations: List[Dict[str, Any]],
+        artifacts: Dict[str, Any],
+        graph_schema: Optional[Dict[str, Any]] = None,
+        mode: str = "graph",
+    ) -> Dict[str, Any]:
         """Check requested deliverables against computed evidence, not the DAG."""
-        prompt = COMPLETION_INSTRUCTIONS + f"""
+        instructions = (
+            RETRIEVAL_COMPLETION_INSTRUCTIONS
+            if mode == "retrieval"
+            else COMPLETION_INSTRUCTIONS
+        )
+        prompt = instructions + f"""
 User goal:
 {goal}
 Execution observations:
@@ -1351,8 +1364,19 @@ Actual schema and identity conventions:
             raise ValueError("Completion review must return JSON")
         return result
 
-    def react_review_report(self, goal: str, report: str, artifacts: Dict[str, Any]) -> Dict[str, Any]:
-        prompt = REPORT_REVIEW_INSTRUCTIONS + f"""
+    def react_review_report(
+        self,
+        goal: str,
+        report: str,
+        artifacts: Dict[str, Any],
+        mode: str = "graph",
+    ) -> Dict[str, Any]:
+        instructions = (
+            RETRIEVAL_REPORT_REVIEW_INSTRUCTIONS
+            if mode == "retrieval"
+            else REPORT_REVIEW_INSTRUCTIONS
+        )
+        prompt = instructions + f"""
 User goal:
 {goal}
 Report to verify:
@@ -1368,9 +1392,15 @@ Original and derived artifacts with evidence scope:
         observations: List[Dict[str, Any]],
         artifacts: Dict[str, Any],
         execution_outcome: Optional[Dict[str, Any]] = None,
+        mode: str = "graph",
     ) -> str:
         """Write the final report with explicit observation/artifact evidence."""
-        prompt = REPORT_INSTRUCTIONS + f"""
+        instructions = (
+            RETRIEVAL_REPORT_INSTRUCTIONS
+            if mode == "retrieval"
+            else REPORT_INSTRUCTIONS
+        )
+        prompt = instructions + f"""
 User goal:
 {goal}
 Execution observations:

@@ -68,6 +68,35 @@ def test_execution_order_is_distinct_from_a_result_reference_and_failures_stay_f
     assert graph["nodes"][-1]["status"] == "failed"
 
 
+def test_retrieval_actions_are_recorded_as_analysis_tasks():
+    action = {
+        "type": "retrieve",
+        "name": "retrieve_documents",
+        "objective": "Retrieve the supporting passage",
+        "parameters": {"query": "supporting fact"},
+        "consumed": [],
+    }
+    trace = [
+        {"kind": "decision", "data": {"step": 1, "thought": "Retrieve", "action": action}},
+        {"kind": "observation", "data": {
+            "step": 1, "action": action, "success": True,
+            "summary": "Retrieved one item", "artifact_id": "a1",
+        }},
+    ] + finish()
+    graph = project_react_trace(trace)
+    assert graph["nodes"][0]["action_type"] == "retrieve"
+    assert graph["nodes"][0]["name"] == "retrieve_documents"
+    assert graph["nodes"][0]["record"]["artifact_ids"] == ["a1"]
+
+    from aag.models.graph_workflow_dag import GraphWorkflowDAG, dag_info_to_frontend_format
+    dag = GraphWorkflowDAG.from_react_trace(trace)
+    info = dag.get_dag_info()
+    first_step = next(iter(info["steps"].values()))
+    assert first_step["task_type"] == "retrieval"
+    frontend = dag_info_to_frontend_format(info)
+    assert frontend["nodes"][0]["tasktype"] == "Evidence Retrieval"
+
+
 def test_frontend_projection_preserves_task_metadata_without_running_dag_validation(monkeypatch):
     from aag.models.graph_workflow_dag import GraphWorkflowDAG, dag_info_to_frontend_format
 

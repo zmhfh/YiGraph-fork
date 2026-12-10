@@ -121,7 +121,7 @@ export type ReactStage =
   | "error"
 
 export interface ReactAction {
-  type: "algorithm" | "graph_query" | "numeric_analysis" | "finish"
+  type: "algorithm" | "graph_query" | "numeric_analysis" | "retrieve" | "finish"
   name: string
   parameters: Record<string, unknown>
   consumed: { artifact_id: string; field?: string; use_as?: string }[]

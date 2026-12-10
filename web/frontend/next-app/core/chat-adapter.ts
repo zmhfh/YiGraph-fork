@@ -33,6 +33,7 @@ export function taskTypeLabel(tasktype: string): string {
   if (!tasktype) return "Unknown Task / 未知任务"
   if (tasktype.includes("Numeric")) return "Numeric Analysis / 数值分析"
   if (tasktype.includes("Graph Query")) return "Graph Query / 图查询"
+  if (tasktype.includes("Evidence Retrieval")) return "Evidence Retrieval / 证据检索"
   if (tasktype.includes("Analysis Report")) return "Analysis Report / 分析报告"
   if (tasktype.includes("Graph Algorithm") && tasktype.includes("("))
     return tasktype

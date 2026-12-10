@@ -20,7 +20,7 @@ def project_react_trace(trace):
         }:
             control.append(event)
             continue
-        if action.get("type") in {"algorithm", "graph_query", "numeric_analysis"} and round_id is not None:
+        if action.get("type") in {"algorithm", "graph_query", "numeric_analysis", "retrieve"} and round_id is not None:
             group = rounds.setdefault(round_id, {"round": round_id, "action": action, "events": [], "order": index})
             group["events"].append(event)
         elif round_id in rounds:

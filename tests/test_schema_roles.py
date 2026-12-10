@@ -87,5 +87,6 @@ def test_react_executes_schema_bound_paths_on_a_different_dataset(action_type):
     assert value["largest_total_amount_account"]["source_identifier"] == {"field": "external_ref", "value": 1}
     assert runner.events[-1]["data"]["parameters"]["timestamp_unit"] == "unix_ms"
     undeclared = ReActExecutor(reasoner=None, computing_engine=SimpleNamespace())
-    tool = next(item for item in undeclared.available_tools() if item["id"] == "temporal_paths")
-    assert tool["required_parameters"] == ["center", "amount_field", "timestamp_field"]
+    assert "temporal_paths" not in {
+        item["id"] for item in undeclared.available_tools()
+    }

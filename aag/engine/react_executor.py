@@ -1,4 +1,4 @@
-"""ReAct execution controller for end-to-end graph analysis.
+"""ReAct execution controller for end-to-end graph and retrieval analysis.
 
 The controller is intentionally small and deterministic.  The model chooses
 one action at a time; Python owns the run state, tool calls, retry budget and
@@ -35,6 +35,7 @@ class RunState:
 
     goal: str
     dataset: Optional[str] = None
+    dataset_kind: Optional[str] = None
     constraints: List[str] = field(default_factory=list)
     checklist: List[str] = field(default_factory=list)
     history: List[Dict[str, Any]] = field(default_factory=list)
@@ -47,6 +48,7 @@ class RunState:
     budget: Dict[str, Any] = field(default_factory=dict)
     started_at_wall: float = field(default_factory=time.time)
     started_at: float = field(default_factory=time.monotonic)
+    retrieval_used: bool = False
 
     def prompt_view(self, observation_chars: int = 6000) -> Dict[str, Any]:
         """Return a bounded, JSON-safe view for a small decision model."""
@@ -72,6 +74,7 @@ class RunState:
         return {
             "step": self.step,
             "dataset": self.dataset,
+            "dataset_kind": self.dataset_kind,
             "constraints": self.constraints,
             "checklist": self.checklist,
             "history": history,
@@ -82,9 +85,9 @@ class RunState:
 
 
 class ReActExecutor:
-    """Run a graph query through a model/tool/observation loop."""
+    """Run a data-analysis query through a model/tool/observation loop."""
 
-    ACTION_TYPES = {"algorithm", "graph_query", "numeric_analysis", "finish"}
+    ACTION_TYPES = {"algorithm", "graph_query", "numeric_analysis", "retrieve", "finish"}
 
     def __init__(
         self,
@@ -94,7 +97,10 @@ class ReActExecutor:
         dependency_resolver: Any = None,
         global_graph: Optional[GraphData] = None,
         current_graph_dataset: Any = None,
+        dataset_kind: Optional[str] = None,
         expert_search_engine: Any = None,
+        retrieval_tools: Optional[List[Dict[str, Any]]] = None,
+        retrieval_handlers: Optional[Dict[str, Callable[..., Any]]] = None,
         config: Optional[Dict[str, Any]] = None,
         callback: Optional[Callable[[Dict[str, Any]], None]] = None,
         trace_store: Optional[ReactTraceStore] = None,
@@ -104,7 +110,10 @@ class ReActExecutor:
         self.dependency_resolver = dependency_resolver
         self.global_graph = global_graph
         self.current_graph_dataset = current_graph_dataset
+        self.dataset_kind = dataset_kind
         self.expert_search_engine = expert_search_engine
+        self.retrieval_tools = list(retrieval_tools or [])
+        self.retrieval_handlers = dict(retrieval_handlers or {})
         self.config = config or {}
         self.callback = callback
         self.trace_store = trace_store
@@ -131,7 +140,12 @@ class ReActExecutor:
         constraints: Optional[List[str]] = None,
         graph_schema: Optional[str] = None,
     ) -> Dict[str, Any]:
-        state = RunState(goal=goal, dataset=dataset, constraints=list(constraints or []))
+        state = RunState(
+            goal=goal,
+            dataset=dataset,
+            dataset_kind=self.dataset_kind,
+            constraints=list(constraints or []),
+        )
         state.run_id = uuid.uuid4().hex
         state.status = "running"
         state.termination_reason = ""
@@ -140,7 +154,12 @@ class ReActExecutor:
         self._action_attempts.clear()
         self._seen_actions.clear()
         self._event_counter = self._artifact_counter = 0
-        self._record("start", {"goal": goal, "dataset": dataset, "run_id": state.run_id})
+        self._record("start", {
+            "goal": goal,
+            "dataset": dataset,
+            "dataset_kind": self.dataset_kind,
+            "run_id": state.run_id,
+        })
         stop_reason = "step_limit"
         for step in range(1, self.max_steps + 1):
             state.step = step
@@ -274,15 +293,21 @@ class ReActExecutor:
     async def _review_completion(self, state: RunState) -> Dict[str, Any]:
         observations = [event["data"] for event in self.events if event["kind"] == "observation"]
         if not any(item.get("success") is True for item in observations):
+            repair_hint = (
+                "No successful retrieval evidence exists. Retrieve relevant sources and cite the returned evidence."
+                if self._answer_mode(state) == "retrieval"
+                else "No successful tool evidence exists. Correct the failing query or use numeric_analysis with global_graph."
+            )
             return {"complete": False, "missing_goals": list(state.checklist) or [state.goal],
-                    "repair_hint": "No successful tool evidence exists. Correct the failing query or use numeric_analysis with global_graph."}
+                    "repair_hint": repair_hint}
         reviewer = getattr(self.reasoner, "react_review_completion", None)
         if callable(reviewer):
             try:
                 capability_reader = getattr(self.computing_engine, "graph_query_capabilities", None)
                 schema = capability_reader().get("schema", {}) if callable(capability_reader) else {}
                 reviewed = reviewer(goal=state.goal, observations=preview(observations, items=30),
-                                    artifacts=state.prompt_view(self.observation_chars)["artifacts"], graph_schema=schema)
+                                    artifacts=state.prompt_view(self.observation_chars)["artifacts"],
+                                    graph_schema=schema, mode=self._answer_mode(state))
                 reviewed = await reviewed if inspect.isawaitable(reviewed) else reviewed
                 if isinstance(reviewed, dict):
                     return reviewed
@@ -307,10 +332,16 @@ class ReActExecutor:
         return None
 
     def available_tools(self) -> List[Dict[str, Any]]:
+        tools = list(self.retrieval_tools)
+        graph_available = self.global_graph is not None and self.current_graph_dataset is not None
+        if not graph_available:
+            return tools
+
         capability_reader = getattr(self.computing_engine, "graph_query_capabilities", None)
         capabilities = capability_reader() if callable(capability_reader) else {}
-        tools = list(capabilities.get("tools", []))
-        if not tools and not callable(capability_reader) and callable(getattr(self.computing_engine, "execute_graph_query", None)):
+        tools.extend(capabilities.get("tools", []))
+        if (not capabilities.get("tools") and not callable(capability_reader)
+                and callable(getattr(self.computing_engine, "execute_graph_query", None))):
             tools.append({"id": "graph_query", "type": "graph_query", "description": "Execute a graph query"})
         from aag.computing_engine.algorithm_catalog import algorithm_tool_catalog
         runtime_reader = getattr(self.computing_engine, "algorithm_capabilities", None)
@@ -411,6 +442,8 @@ class ReActExecutor:
     async def _execute_action(self, action: Dict[str, Any], state: RunState) -> Tuple[Any, Dict[str, Any]]:
         self._emit_status("binding", state.step)
         action_type = action["type"]
+        if action_type == "retrieve":
+            return await self._execute_retrieval(action, state)
         if action_type == "algorithm" and action.get("name") == "temporal_paths":
             return await self._execute_temporal_paths(action, state)
         if action_type == "graph_query":
@@ -543,6 +576,51 @@ class ReActExecutor:
         if bound.get("errors"):
             raise ValueError("Query input binding failed: " + "; ".join(bound["errors"]))
         return {**parameters, **{key: bound["parameters"][key] for key in aliases}}
+
+    async def _execute_retrieval(
+        self,
+        action: Dict[str, Any],
+        state: RunState,
+    ) -> Tuple[Dict[str, Any], Dict[str, Any]]:
+        """Retrieve evidence through a tool exposed by the active dataset."""
+        name = str(action.get("name") or "").strip()
+        handler = self.retrieval_handlers.get(name)
+        if handler is None:
+            available = sorted(self.retrieval_handlers)
+            raise ValueError(f"Unknown or unavailable retrieval tool '{name}'; available: {available}")
+        if action.get("consumed"):
+            raise ValueError("Retrieval actions currently accept explicit parameters only")
+        parameters = dict(action.get("parameters") or {})
+        query = str(
+            parameters.pop("query", "")
+            or action.get("objective")
+            or state.goal
+        ).strip()
+        if not query:
+            raise ValueError("Retrieval action requires a nonempty query or objective")
+        state.retrieval_used = True
+        self._emit_status("executing", state.step)
+        self._record("tool_call", {
+            "step": state.step,
+            "action": action,
+            "retrieval_tool": name,
+            "query": query,
+            "parameters": parameters,
+        })
+        result = handler(query=query, parameters=parameters)
+        result = await result if inspect.isawaitable(result) else result
+        if not isinstance(result, dict):
+            raise ValueError("Retrieval tool must return an object")
+        result.setdefault("success", True)
+        result.setdefault("evidence_scope", {
+            "retrieval_tool": name,
+            "query": query,
+        })
+        return result, {
+            "name": name,
+            "engine": "retrieval",
+            "description": "Evidence retrieval tool for the active dataset",
+        }
 
     async def _postprocess_algorithm_result(
         self, action: Dict[str, Any], state: RunState, result: Dict[str, Any], metadata: Dict[str, Any],
@@ -839,8 +917,15 @@ class ReActExecutor:
         writer = getattr(self.reasoner, "react_write_report", None)
         if callable(writer):
             try:
+                answer_mode = self._answer_mode(state)
+                allowed_evidence_ids = (
+                    self._retrieval_evidence_ids(state)
+                    if answer_mode == "retrieval"
+                    else []
+                )
                 report_arguments = dict(
                     goal=goal,
+                    mode=answer_mode,
                     observations=[
                         {"observation_id": event.get("event_id"),
                          **{key: value for key, value in event.get("data", {}).items()
@@ -872,10 +957,24 @@ class ReActExecutor:
                         raise ValueError("The report writer returned no report")
                     if not callable(reviewer):
                         break
-                    review_call = reviewer(goal=goal, report=report, artifacts=report_arguments["artifacts"])
+                    review_call = reviewer(
+                        goal=goal,
+                        report=report,
+                        artifacts=report_arguments["artifacts"],
+                        mode=answer_mode,
+                    )
                     review = await review_call if inspect.isawaitable(review_call) else review_call
                     if not isinstance(review, dict) or not isinstance(review.get("valid"), bool):
                         raise ValueError("Report review must return a boolean valid field")
+                    citation_issues = self._retrieval_citation_issues(
+                        report,
+                        allowed_evidence_ids,
+                    ) if answer_mode == "retrieval" else []
+                    if citation_issues:
+                        review = {
+                            "valid": False,
+                            "issues": citation_issues + list(review.get("issues") or []),
+                        }
                     self._record("report_review", {"step": state.step, "attempt": attempt + 1, **review})
                     if review["valid"]:
                         break
@@ -891,7 +990,9 @@ class ReActExecutor:
                     for event in self.events
                     if event.get("kind") == "observation"
                 ]
-                if evidence_ids and not any(item in report_text for item in evidence_ids):
+                if (answer_mode != "retrieval"
+                        and evidence_ids
+                        and not any(item in report_text for item in evidence_ids)):
                     report_text += "\n\n证据索引：" + ", ".join(f"[{item}]" for item in evidence_ids)
                 return report_text
             except Exception as exc:
@@ -901,6 +1002,57 @@ class ReActExecutor:
                 state.missing_goals = list(state.missing_goals) + ["生成最终分析报告"]
                 self._record("error", {"step": state.step, "stage": "reporting", "error": str(exc)})
         return "未能生成分析报告；请检查执行记录中的观测和错误。"
+
+    @staticmethod
+    def _answer_mode(state: RunState) -> str:
+        return "retrieval" if state.retrieval_used else "graph"
+
+    @staticmethod
+    def _retrieval_evidence_ids(state: RunState) -> List[str]:
+        """Return only evidence IDs from retrieval result payloads."""
+        evidence_ids: List[str] = []
+        for artifact in state.artifacts.values():
+            value = artifact.get("value")
+            result = (
+                value.get("result")
+                if isinstance(value, dict) and "result" in value
+                else value
+            )
+            if not isinstance(result, dict):
+                continue
+            for item in result.get("evidence") or []:
+                if isinstance(item, dict) and item.get("evidence_id"):
+                    evidence_ids.append(str(item["evidence_id"]))
+        return list(dict.fromkeys(evidence_ids))
+
+    @staticmethod
+    def _retrieval_citation_issues(
+        report: str,
+        allowed_evidence_ids: List[str],
+    ) -> List[str]:
+        """Reject artifact/event IDs masquerading as retrieved evidence."""
+        allowed = set(allowed_evidence_ids)
+        citations = re.findall(r"\[([^\]]+)\]", report or "")
+        used = sorted({
+            token
+            for citation in citations
+            for token in re.findall(r"[A-Za-z]+[-_]?\d+", citation)
+        })
+        valid = [token for token in used if token in allowed]
+        invalid = [token for token in used if token not in allowed]
+        issues = []
+        if invalid:
+            issues.append(
+                "Retrieval answer cites IDs that are not retrieval evidence: "
+                + ", ".join(f"[{token}]" for token in invalid)
+            )
+        if not valid:
+            issues.append(
+                "Retrieval answer has no valid retrieval evidence citation. "
+                "Allowed evidence IDs: "
+                + (", ".join(f"[{item}]" for item in allowed_evidence_ids) or "none")
+            )
+        return issues
 
     def _add_artifact(self, state: RunState, action: Dict[str, Any], result: Any, metadata: Any, step: int) -> str:
         self._artifact_counter += 1
@@ -1032,7 +1184,9 @@ class ReActExecutor:
         if not isinstance(result, dict):
             return take_sample(result)
         output: Dict[str, Any] = {}
-        for key in ("success", "result", "results", "error", "summary", "algorithm", "query_type", "count", "params", "evidence_scope", "postprocessing", "algorithm_success", "output_schema", "query_scope"):
+        for key in ("success", "result", "results", "error", "summary", "algorithm", "query_type",
+                    "source_type", "evidence", "retrieval", "count", "params", "evidence_scope",
+                    "postprocessing", "algorithm_success", "output_schema", "query_scope"):
             if key in result:
                 value = result[key]
                 output[key] = preview(value) if key in {"result", "results", "params", "output_schema"} else value

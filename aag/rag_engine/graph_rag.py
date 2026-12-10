@@ -353,8 +353,13 @@ class GraphRAG(RAG):
             )
             self.kg_query_engine = _GraphQueryEngineWrapper(response_synthesizer)
             print("sumamry engine")
+        elif data_type.lower() in {'retrieval', 'retrieve'}:
+            # The unified ReAct controller owns answer generation. This mode
+            # exposes GraphRAG retrieval only and avoids configuring a second,
+            # hidden LlamaIndex LLM pipeline.
+            self.kg_query_engine = None
         else:
-            raise ValueError("Unsupported data type. Use 'qa' or'summary'.")
+            raise ValueError("Unsupported data type. Use 'qa', 'summary' or 'retrieval'.")
         self.limit = 1000000
         self.depth = self.graph_k_hop
         self.pruning = pruning
@@ -760,6 +765,10 @@ class GraphRAG(RAG):
         return nodes, pruning_knowledge_sequence
 
     def generation(self, query_str, nodes):
+        if self.kg_query_engine is None:
+            raise RuntimeError(
+                "GraphRAG is configured for retrieval only; generate answers through the ReAct writer role."
+            )
         time_llm = -time.time()
         response = self.kg_query_engine._response_synthesizer.synthesize(
             query=QueryBundle(query_str),

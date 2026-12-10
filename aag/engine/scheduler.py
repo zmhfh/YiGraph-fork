@@ -15,7 +15,6 @@ from aag.config.engine_config import *
 from aag.models.graph_workflow_dag import GraphWorkflowDAG, WorkflowStep, OutputSchema, OutputField, dag_info_to_frontend_format
 from aag.models.task_types import GraphAnalysisSubType, GraphAnalysisType
 from aag.reasoner.model_deployment import Reasoner
-from aag.engine.router import QueryRouter, QueryType
 from aag.computing_engine.computing_engine import ComputingEngine
 from aag.expert_search_engine.search import ExpertSearchEngine
 from aag.data_pipeline.data_transformer.dataset_manager import DatasetManager
@@ -26,7 +25,6 @@ from aag.utils.graph_conversion import flatten_graph, reconstruct_graph
 from aag.utils.data_utils import take_sample
 from aag.rag_engine.vector_rag import VectorRAG
 from aag.rag_engine.graph_rag import GraphRAG
-from aag.reasoner.prompt_template.llm_prompt_en import rag_prompt
 from aag.error_recovery.error_manager import ErrorRecovery
 from aag.engine.react_executor import ReActExecutor
 from aag.engine.react_trace import ReactTraceStore
@@ -36,7 +34,7 @@ logger = logging.getLogger(__name__)
 class Scheduler:
     """
     Unified scheduler: retrieval / graph computation / graph learning / LLM.
-    Runs graph analysis through ReAct; DAGs are post-run execution records.
+    Runs graph analysis and evidence retrieval through ReAct; DAGs are post-run execution records.
     """
 
     def __init__(self, config: EngineConfig):
@@ -78,8 +76,6 @@ class Scheduler:
 
         self._init_dataset_manager()
         
-        self._init_router()
-
         self._init_rag_engine()
 
         self._init_graph_rag_engine()
@@ -142,14 +138,6 @@ class Scheduler:
             print(f"✗ DataDependencyResolver initialization failed: {e}")
             raise
 
-    def _init_router(self):
-        try:
-            self.router = QueryRouter(reasoner=self.reasoner)
-            print("✓ Reasoner initialized")
-        except Exception as e:
-            print(f"✗ Reasoner initialization failed: {e}")
-            raise
-
     def _init_rag_engine(self):
         try:
             self.rag_engine = VectorRAG(self.config.retrieval)
@@ -164,7 +152,7 @@ class Scheduler:
                 self.config.retrieval,
                 llm_env_=self.reasoner,
                 pruning=30,
-                data_type="qa",
+                data_type="retrieval",
                 pruning_mode="embedding_for_perentity",
             )
             print("✓ GraphRAG initialized")
@@ -244,7 +232,7 @@ class Scheduler:
         callback: Optional[Callable[[Dict[str, Any]], None]] = None
     ) -> Union[str, Dict[str, Any]]:
         """
-        Execute query with dataset type validation.
+        Execute the selected dataset through the unified ReAct controller.
 
         Args:
             query: User query.
@@ -256,44 +244,41 @@ class Scheduler:
             Normal: analysis result string.
             Streaming: report and execution record.
 
-        Validates:
-            1. RAG query + graph dataset → Error (graph data cannot do retrieval)
-            2. GRAPH query + text dataset → Check if converted graph exists
+        The active dataset determines which tools ReAct can see. Text datasets expose
+        retrieval tools; graph datasets expose graph tools and, when configured,
+        graph-context retrieval.
         """
         try:
             mode = self._normalize_graph_mode(mode)
         except ValueError as mode_err:
             return f"❌ Error: {mode_err}"
 
-        decision = self.router.route(query=query)
-        logger.info(f"🚦[Router] query_type={decision.query_type}, reason={decision.reason}")
-
         if not self.current_dataset or not self.current_dataset_name:
-            return "⚠️ No dataset selected; please set the analysis target first."
+            return self.reasoner.general_query_response(query)
         
         original_type = self.dataset_manager.get_dataset_original_type(self.current_dataset_name)
 
-        if decision.query_type == QueryType.RAG:
-            if original_type == "graph":
-                return await self._execute_graph_rag(query)
-            else:
-                return await self._execute_rag(query)
-
-        elif decision.query_type in {QueryType.GRAPH, QueryType.GRAPH_QUERY}:
-            if original_type == "text":
-                converted_graph_config = self.dataset_manager.get_converted_graph_dataset(self.current_dataset_name)
-                if not converted_graph_config:
-                    return "❌ Error: Current dataset is text and has not been converted to graph. Please run text-to-graph conversion first."
-                
-                self.current_graph_dataset = converted_graph_config
-                global_vertices, global_edges = self.dataset_manager.get_dataset_content(self.current_graph_dataset)
-                self.global_graph = GraphData(vertices=global_vertices, edges=global_edges)
-                graph_nodes, graph_edges = flatten_graph(global_vertices, global_edges)
-                self.data_dependency_resolver.set_global_graph(graph_nodes, graph_edges)         
-            
+        if original_type == "graph":
             return await self._execute_graph(query, decompose=decompose, mode=mode, callback=callback)
-        
-        return self.reasoner.general_query_response(query)
+
+        converted_graph_config = self.dataset_manager.get_converted_graph_dataset(
+            self.current_dataset_name
+        )
+        if converted_graph_config:
+            self.current_graph_dataset = converted_graph_config
+            global_vertices, global_edges = self.dataset_manager.get_dataset_content(
+                self.current_graph_dataset
+            )
+            self.global_graph = GraphData(vertices=global_vertices, edges=global_edges)
+            graph_nodes, graph_edges = flatten_graph(global_vertices, global_edges)
+            self.data_dependency_resolver.set_global_graph(graph_nodes, graph_edges)
+
+        return await self._execute_react(
+            query,
+            mode=mode,
+            callback=callback,
+            dataset_kind=original_type,
+        )
     
 
     async def _execute_graph(
@@ -331,16 +316,24 @@ class Scheduler:
 
         # Graph execution has one path. The DAG is projected only after this
         # ReAct run and cannot drive a second execution or approval stage.
-        return await self._execute_graph_react(query, mode=mode, callback=callback)
+        return await self._execute_react(query, mode=mode, callback=callback)
 
-    async def _execute_graph_react(
+    async def _execute_react(
         self,
         query: str,
         *,
         mode: str = "normal",
         callback: Optional[Callable[[Dict[str, Any]], None]] = None,
+        dataset_kind: str = "graph",
     ) -> Union[str, Dict[str, Any]]:
-        """Run graph analysis without using a DAG as an execution planner."""
+        """Run the unified ReAct flow without using a DAG as a planner."""
+        if (
+            self.global_graph is not None
+            and self.current_graph_dataset is not None
+            and not self.computing_engine._initialized
+        ):
+            await self.computing_engine.initialize()
+
         execution_config = getattr(self.config, "execution", {}) or {}
         if isinstance(execution_config, str):
             execution_config = {"mode": execution_config}
@@ -353,13 +346,22 @@ class Scheduler:
             for key, value in reasoner_react.items():
                 react_config.setdefault(key, value)
 
+        retrieval_tools, retrieval_handlers = self._retrieval_runtime(dataset_kind)
+        if (
+            not retrieval_tools
+            and (self.global_graph is None or self.current_graph_dataset is None)
+        ):
+            return "❌ No ReAct tool is available for the selected dataset."
         executor = ReActExecutor(
             reasoner=self.reasoner,
             computing_engine=self.computing_engine,
             dependency_resolver=self.data_dependency_resolver,
             global_graph=self.global_graph,
             current_graph_dataset=self.current_graph_dataset,
+            dataset_kind=dataset_kind,
             expert_search_engine=self.expert_search_engine,
+            retrieval_tools=retrieval_tools,
+            retrieval_handlers=retrieval_handlers,
             config=react_config,
             callback=callback,
             trace_store=ReactTraceStore(),
@@ -386,6 +388,165 @@ class Scheduler:
         if mode == "normal" and not callback:
             return result.get("analysis_result", "")
         return result
+
+    async def _execute_graph_react(
+        self,
+        query: str,
+        *,
+        mode: str = "normal",
+        callback: Optional[Callable[[Dict[str, Any]], None]] = None,
+    ) -> Union[str, Dict[str, Any]]:
+        """Backward-compatible alias for the unified ReAct entry point."""
+        return await self._execute_react(
+            query,
+            mode=mode,
+            callback=callback,
+            dataset_kind="graph",
+        )
+
+    def _retrieval_runtime(
+        self,
+        dataset_kind: str,
+    ) -> Tuple[List[Dict[str, Any]], Dict[str, Callable[..., Any]]]:
+        """Expose retrieval as ReAct tools when the active dataset supports it."""
+        tools: List[Dict[str, Any]] = []
+        handlers: Dict[str, Callable[..., Any]] = {}
+        if dataset_kind != "graph" and self.rag_engine is not None:
+            tools.append({
+                "id": "retrieve_documents",
+                "type": "retrieve",
+                "description": (
+                    "Search the currently selected text or table dataset. Returns bounded evidence "
+                    "items with stable evidence IDs, source text and retrieval metadata. Use this "
+                    "instead of inventing facts when the answer depends on the selected source data."
+                ),
+                "required_parameters": ["query"],
+                "parameter_schema": {
+                    "query": "Focused retrieval query derived from the user's evidence need",
+                },
+            })
+            handlers["retrieve_documents"] = self._retrieve_documents
+        if self.current_graph_dataset is not None and self.graph_rag_engine is not None:
+            tools.append({
+                "id": "retrieve_graph_context",
+                "type": "retrieve",
+                "description": (
+                    "GraphRAG retrieval: retrieve bounded graph entities and relation paths relevant "
+                    "to the question. Use for evidence that needs semantic graph retrieval; use "
+                    "graph_query or an algorithm for deterministic structural operations."
+                ),
+                "required_parameters": ["query"],
+                "parameter_schema": {
+                    "query": "Focused graph-context retrieval query",
+                },
+            })
+            handlers["retrieve_graph_context"] = self._retrieve_graph_context
+        return tools, handlers
+
+    async def _retrieve_documents(
+        self,
+        *,
+        query: str,
+        parameters: Optional[Dict[str, Any]] = None,
+    ) -> Dict[str, Any]:
+        """Run text/table retrieval and return an evidence artifact."""
+        if not self.current_dataset or not self.current_dataset_name:
+            return {"success": False, "error": "No text dataset is selected"}
+        if self.rag_engine is None:
+            return {"success": False, "error": "Vector RAG is not initialized"}
+        file_paths = [
+            config.schema.path
+            for config in self.current_dataset
+            if getattr(getattr(config, "schema", None), "path", None)
+        ]
+        if not file_paths:
+            return {"success": False, "error": "The selected dataset has no retrievable files"}
+        if not self.rag_engine._initialized:
+            self.rag_engine.initialize(
+                db_name=self.current_dataset_name,
+                file_paths=file_paths,
+            )
+        context, retrieve_info = self.rag_engine.retrieve(query)
+        evidence = []
+        for index, item in enumerate(context or [], start=1):
+            evidence.append({
+                "evidence_id": f"d{index}",
+                "text": str(item),
+                "source": self.current_dataset_name,
+            })
+        return {
+            "success": True,
+            "summary": f"Retrieved {len(evidence)} document evidence items.",
+            "result": {
+                "source_type": "text_rag",
+                "query": query,
+                "evidence": evidence,
+                "count": len(evidence),
+                "empty": not evidence,
+            },
+            "retrieval": retrieve_info,
+            "query_scope": {
+                "retrieval_tool": "retrieve_documents",
+                "dataset": self.current_dataset_name,
+                "query": query,
+            },
+        }
+
+    async def _retrieve_graph_context(
+        self,
+        *,
+        query: str,
+        parameters: Optional[Dict[str, Any]] = None,
+    ) -> Dict[str, Any]:
+        """Run GraphRAG retrieval without handing answer generation to LlamaIndex."""
+        if self.current_graph_dataset is None or not self.current_dataset_name:
+            return {"success": False, "error": "No graph dataset is selected"}
+        if self.graph_rag_engine is None:
+            return {"success": False, "error": "Graph RAG is not initialized"}
+        nodes, retrieve_info = self.graph_rag_engine.retrieve(query)
+        evidence = [
+            self._retrieval_evidence_item(item, index, prefix="g")
+            for index, item in enumerate(nodes or [], start=1)
+        ]
+        return {
+            "success": True,
+            "summary": f"Retrieved {len(evidence)} graph evidence items.",
+            "result": {
+                "source_type": "graph_rag",
+                "query": query,
+                "evidence": evidence,
+                "count": len(evidence),
+                "empty": not evidence,
+            },
+            "retrieval": retrieve_info,
+            "query_scope": {
+                "retrieval_tool": "retrieve_graph_context",
+                "dataset": self.current_dataset_name,
+                "query": query,
+            },
+        }
+
+    @staticmethod
+    def _retrieval_evidence_item(item: Any, index: int, *, prefix: str) -> Dict[str, Any]:
+        text = getattr(item, "text", None)
+        node = getattr(item, "node", None)
+        if text is None and node is not None:
+            text = getattr(node, "text", None)
+        metadata = getattr(item, "metadata", None)
+        if metadata is None and node is not None:
+            metadata = getattr(node, "metadata", None)
+        score = getattr(item, "score", None)
+        if callable(getattr(item, "get_score", None)):
+            try:
+                score = item.get_score()
+            except Exception:
+                pass
+        return {
+            "evidence_id": f"{prefix}{index}",
+            "text": str(text if text is not None else item),
+            "score": score,
+            "metadata": metadata or {},
+        }
 
     @staticmethod
     def _normalize_algorithm_token(raw_name: str) -> str:
@@ -656,47 +817,6 @@ class Scheduler:
     async def expert_start_analysis(self) -> str:
         """DAG control was retired; analysis runs directly through ReAct."""
         raise RuntimeError("Only ReAct execution is supported. Submit a new analysis question.")
-
-    async def _execute_graph_rag(self, query: str) -> str:
-        """Execute GraphRAG retrieval + generation pipeline."""
-        if not self.current_dataset:
-            return "⚠️ No analysis data selected; please set the analysis target first."
-        if self.graph_rag_engine is None:
-            return "❌ GraphRAG is not initialized."
-        try:
-            nodes, retrieve_info = self.graph_rag_engine.retrieve(query)
-            logger.info(f"GraphRAG retrieve info: {retrieve_info}")
-            if not nodes:
-                return "❌ GraphRAG retrieval returned empty context."
-            response = self.graph_rag_engine.generation(query, nodes)
-            return str(response)
-        except Exception as e:
-            logger.error(f"GraphRAG execution failed: {e}", exc_info=True)
-            return f"❌ GraphRAG execution failed: {str(e)}"
-            
-    async def _execute_rag(self, query: str) -> str:
-        """
-        Execute RAG query
-        
-        Uses self.current_dataset (original text dataset config, never changes)
-        For text datasets, current_dataset is the first file config from the list
-        """
-        if not self.current_dataset:
-            return "⚠️ No analysis data selected; please set the analysis target first."
-        
-        if self.dataset_manager.get_dataset_original_type(self.current_dataset_name) != "text":
-            return f"❌ Error: RAG requires text data; current dataset type is {self.current_dataset.type}"
-        
-        file_paths = [config.schema.path for config in self.current_dataset]
-
-        if not self.rag_engine._initialized:
-            self.rag_engine.initialize(db_name=self.current_dataset_name, file_paths=file_paths)
-
-        retrieved_context, _ = self.rag_engine.retrieve(query)
-
-        prompt = rag_prompt.format(context=retrieved_context, query=query)
-
-        return self.reasoner.generate_response(prompt)
 
     async def _execute_graph_query(self, query: str) -> str:
         """

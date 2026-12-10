@@ -11,7 +11,6 @@ pytest.importorskip("llama_index.core")
 
 from aag.engine.react_executor import ReActExecutor
 from aag.engine.scheduler import Scheduler
-from aag.engine.router import QueryType
 from aag.api.services.chat_service import ChatService
 
 
@@ -70,10 +69,8 @@ def test_failed_action_is_visible_as_failed_in_record():
     assert any(step["record_type"] == "analysis" and step["status"] == "failed" for step in records)
 
 
-@pytest.mark.parametrize("query_type", [QueryType.GRAPH, QueryType.GRAPH_QUERY])
-def test_graph_queries_share_the_react_execution_entry(query_type):
+def test_graph_dataset_dispatches_directly_to_react_without_a_query_router():
     scheduler = Scheduler.__new__(Scheduler)
-    scheduler.router = SimpleNamespace(route=lambda **_: SimpleNamespace(query_type=query_type, reason="test"))
     scheduler.current_dataset = [object()]
     scheduler.current_dataset_name = "AMLSim1K"
     scheduler.dataset_manager = SimpleNamespace(get_dataset_original_type=lambda _: "graph")
@@ -82,16 +79,41 @@ def test_graph_queries_share_the_react_execution_entry(query_type):
     scheduler._execute_graph.assert_awaited_once_with("Question", decompose=True, mode="normal", callback=None)
 
 
+def test_text_dataset_without_a_graph_uses_the_react_retrieval_path():
+    scheduler = Scheduler.__new__(Scheduler)
+    scheduler.current_dataset = [object()]
+    scheduler.current_dataset_name = "DocumentDemo"
+    scheduler.current_graph_dataset = None
+    scheduler.global_graph = None
+    scheduler.dataset_manager = SimpleNamespace(
+        get_dataset_original_type=lambda _: "text",
+        get_converted_graph_dataset=lambda _: None,
+    )
+    scheduler._execute_react = AsyncMock(return_value="Retrieved answer")
+    assert asyncio.run(scheduler.execute("Question")) == "Retrieved answer"
+    scheduler._execute_react.assert_awaited_once_with(
+        "Question", mode="normal", callback=None, dataset_kind="text"
+    )
+
+
+def test_no_dataset_uses_general_answer_without_a_classifier():
+    scheduler = Scheduler.__new__(Scheduler)
+    scheduler.current_dataset = None
+    scheduler.current_dataset_name = None
+    scheduler.reasoner = SimpleNamespace(general_query_response=lambda query: f"general:{query}")
+    assert asyncio.run(scheduler.execute("Explain PageRank")) == "general:Explain PageRank"
+
+
 @pytest.mark.parametrize("mode", ["normal", "react", "interact", "expert"])
 def test_all_mode_aliases_execute_react_without_dag_planning(mode):
     scheduler = Scheduler.__new__(Scheduler)
     scheduler.computing_engine = SimpleNamespace(_initialized=True)
     scheduler.current_graph_dataset = object()
     scheduler.global_graph = object()
-    scheduler._execute_graph_react = AsyncMock(return_value="ReAct result")
+    scheduler._execute_react = AsyncMock(return_value="ReAct result")
     result = asyncio.run(scheduler._execute_graph("Question", mode=mode))
     assert result == "ReAct result"
-    scheduler._execute_graph_react.assert_awaited_once_with("Question", mode="normal", callback=None)
+    scheduler._execute_react.assert_awaited_once_with("Question", mode="normal", callback=None)
     with pytest.raises(RuntimeError, match="Only ReAct"):
         asyncio.run(scheduler.expert_start_analysis())
 

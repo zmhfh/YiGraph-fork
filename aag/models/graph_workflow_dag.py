@@ -261,7 +261,8 @@ class GraphWorkflowDAG:
             step.react_data = node["record"]
             step.task_type = {"algorithm": GraphAnalysisType.GRAPH_ALGORITHM,
                               "graph_query": GraphAnalysisType.GRAPH_QUERY,
-                              "numeric_analysis": GraphAnalysisType.NUMERIC_ANALYSIS}.get(node["action_type"])
+                              "numeric_analysis": GraphAnalysisType.NUMERIC_ANALYSIS,
+                              "retrieve": GraphAnalysisType.RETRIEVAL}.get(node["action_type"])
             step.status = node["status"]
             step.error = node["error"]
             step.llm_analysis = node["summary"]
@@ -752,6 +753,8 @@ def dag_info_to_frontend_format(dag_info: Dict[str, Any]) -> Dict[str, Any]:
             tasktype_str = "Numeric Analysis"
         elif task_type == "graph_query":
             tasktype_str = "Graph Query"
+        elif task_type == "retrieval":
+            tasktype_str = "Evidence Retrieval"
         elif step_info.get("record_type") == "report":
             tasktype_str = "Analysis Report"
         elif step_info.get("record_type"):
