@@ -9,6 +9,7 @@ YiGraph routes that role to its configured external model.
 from __future__ import annotations
 import argparse
 import json
+import os
 import threading
 import time
 import uuid
@@ -20,10 +21,12 @@ from typing import Any
 import torch
 from peft import PeftModel
 from transformers import AutoModelForCausalLM, AutoTokenizer
+from transformers.cache_utils import DynamicCache
 
 # One shared generation ceiling keeps every role aligned with the largest
 # training budget (decision uses 13,312 tokens).
 DEFAULT_MAX_NEW_TOKENS = 16384
+DEFAULT_CACHE_OFFLOAD_THRESHOLD = 32768
 
 try:
     # Qwen3.5 PEFT checkpoints target the language model nested inside the
@@ -33,6 +36,26 @@ try:
     from transformers import AutoModelForImageTextToText
 except ImportError:  # pragma: no cover - older Transformers fallback
     AutoModelForImageTextToText = None
+
+
+def cache_offload_threshold() -> int | None:
+    """Return the prompt-token threshold for CPU KV-cache offloading.
+
+    A negative value disables offloading. Short role prompts stay on GPU for
+    lowest latency, while decisions with the large tool catalog move the
+    full-attention KV cache to CPU to keep peak VRAM bounded.
+    """
+    raw = os.environ.get(
+        "YIGRAPH_QWEN35_CACHE_OFFLOAD_THRESHOLD",
+        str(DEFAULT_CACHE_OFFLOAD_THRESHOLD),
+    )
+    value = int(raw)
+    return None if value < 0 else value
+
+
+def should_offload_cache(input_tokens: int, threshold: int | None) -> bool:
+    return threshold is not None and input_tokens >= threshold
+
 
 class AdapterService:
     def __init__(self, base_model: Path, adapters: dict[str, Path], device: str):
@@ -59,6 +82,7 @@ class AdapterService:
         if unmatched:
             raise RuntimeError("PEFT adapter weights did not match the Qwen3.5 model: " + unmatched[0])
         self.model.eval(); self.adapters = set(names); self.lock = threading.Lock()
+        self.cache_offload_threshold = cache_offload_threshold()
 
     def complete(self, body: dict[str, Any]) -> dict[str, Any]:
         extra = body.get("extra_body") or {}
@@ -102,20 +126,32 @@ class AdapterService:
             active = list(self.model.active_adapters)
             if active != [adapter]:
                 raise RuntimeError(f"PEFT selected {active!r}, expected {[adapter]!r}")
-            with torch.inference_mode():
-                generated = self.model.generate(**encoded, do_sample=False, max_new_tokens=max_tokens, eos_token_id=self.tokenizer.eos_token_id, pad_token_id=self.tokenizer.pad_token_id)
+            offload_cache = should_offload_cache(input_length, self.cache_offload_threshold)
+            cache = DynamicCache(
+                config=self.model.config.get_text_config(decoder=True),
+                offloading=offload_cache,
+            )
+            try:
+                with torch.inference_mode():
+                    generated = self.model.generate(**encoded, cache=cache, use_cache=True, do_sample=False, max_new_tokens=max_tokens, eos_token_id=self.tokenizer.eos_token_id, pad_token_id=self.tokenizer.pad_token_id)
+                output_tokens = generated[0, input_length:]
+                text = self.tokenizer.decode(output_tokens, skip_special_tokens=True)
+                completion_tokens = int(output_tokens.shape[0])
+            finally:
+                del cache
+                if offload_cache:
+                    torch.cuda.empty_cache()
             elapsed = time.monotonic() - started
-        output_tokens = generated[0, input_length:]; text = self.tokenizer.decode(output_tokens, skip_special_tokens=True)
-        completion_tokens = int(output_tokens.shape[0])
+            del generated
         finish_reason = "stop" if completion_tokens < max_tokens else "length"
-        return {"id":"chatcmpl-yigraph-"+uuid.uuid4().hex,"object":"chat.completion","created":int(time.time()),"model":body.get("model","qwen35-2b"),"choices":[{"index":0,"message":{"role":"assistant","content":text},"finish_reason":finish_reason}],"usage":{"prompt_tokens":input_length,"completion_tokens":completion_tokens,"total_tokens":input_length+completion_tokens},"yigraph":{"adapter":adapter,"max_new_tokens":max_tokens,"elapsed_seconds":round(elapsed,4)}}
+        return {"id":"chatcmpl-yigraph-"+uuid.uuid4().hex,"object":"chat.completion","created":int(time.time()),"model":body.get("model","qwen35-2b"),"choices":[{"index":0,"message":{"role":"assistant","content":text},"finish_reason":finish_reason}],"usage":{"prompt_tokens":input_length,"completion_tokens":completion_tokens,"total_tokens":input_length+completion_tokens},"yigraph":{"adapter":adapter,"max_new_tokens":max_tokens,"cache_offloaded":offload_cache,"elapsed_seconds":round(elapsed,4)}}
 
 def handler_for(service: AdapterService):
     class Handler(BaseHTTPRequestHandler):
         def reply(self, status: int, value: Any):
             data=json.dumps(value,ensure_ascii=False).encode(); self.send_response(status); self.send_header("Content-Type","application/json"); self.send_header("Content-Length",str(len(data))); self.end_headers(); self.wfile.write(data)
         def do_GET(self):
-            if self.path=="/health": self.reply(200,{"status":"ok","adapters":sorted(service.adapters)})
+            if self.path=="/health": self.reply(200,{"status":"ok","adapters":sorted(service.adapters),"cache_offload_threshold_tokens":service.cache_offload_threshold})
             elif self.path=="/v1/models": self.reply(200,{"object":"list","data":[{"id":"qwen35-2b","object":"model","owned_by":"YiGraph"}]})
             else: self.reply(404,{"detail":"Not Found"})
         def do_POST(self):

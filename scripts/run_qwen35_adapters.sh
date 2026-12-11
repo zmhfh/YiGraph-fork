@@ -21,6 +21,10 @@ DEVICE="${YIGRAPH_QWEN35_DEVICE:-cuda:0}"
 HOST="${YIGRAPH_QWEN35_HOST:-127.0.0.1}"
 PORT="${YIGRAPH_QWEN35_PORT:-18080}"
 
+# Keep long-context allocations from fragmenting the small margin left after
+# loading the shared base model and all role adapters.
+export PYTORCH_CUDA_ALLOC_CONF="${PYTORCH_CUDA_ALLOC_CONF:-expandable_segments:True}"
+
 exec "${PYTHON_BIN}" "${SCRIPT_DIR}/serve_qwen35_adapters.py" \
   --base-model "${BASE_MODEL}" \
   --decision-adapter "${ADAPTER_ROOT}/decision" \
