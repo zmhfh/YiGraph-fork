@@ -2,62 +2,58 @@
   "schema_version": 1,
   "role": "writer",
   "base_fingerprint": "68836f46a9b93cac47f9b11513b871a61f631150d9aa85e070b738ef7a6cbee7",
-  "checkpoint": "checkpoint-144",
-  "checkpoint_fingerprint": "875803cf59f8af212aa9aff871b54ae277fb41f8e45bc78adf2eaf590767debe",
+  "checkpoint": "checkpoint-216",
+  "checkpoint_fingerprint": "025f636694ba08259f86d8466b3dbec80d6b98655214e078b7d10566aceb1152",
   "projection": {
     "version": "none",
     "implementation_sha256": "c62d99be341fdfc2ace82e7246c37207e4f03ecaa22e9b020d640d0a9eb94387"
   },
   "enable_thinking": false,
-  "dataset_manifest_sha256": "3131dc251ea396649060e8c7b922ee0d2c78d7c5016d254ff7680a7ef2bab580",
+  "dataset_manifest_sha256": "00d9cd59d8fe7baca45cb010152b4684724fa23fb6ef103a2d3f9fc14821ab79",
   "selection": {
-    "status": "selected_not_exported",
+    "status": "selected_exported",
     "metric": "semantic_success_rate",
     "role": "writer",
-    "selection_basis": "executed_goal_checks",
-    "tie_break": "earliest_epoch",
+    "selection_basis": "fixed_state_execution_validation",
+    "tie_break": "highest_metric_then_latest_epoch",
     "selected": {
-      "name": "checkpoint-144",
-      "epoch": 2,
-      "step": 144,
-      "fingerprint": "875803cf59f8af212aa9aff871b54ae277fb41f8e45bc78adf2eaf590767debe",
-      "score": 0.9393939393939394
+      "name": "checkpoint-216",
+      "epoch": 3,
+      "fingerprint": "025f636694ba08259f86d8466b3dbec80d6b98655214e078b7d10566aceb1152",
+      "score": 0.9696969696969697
     },
     "scores": [
       {
         "name": "checkpoint-72",
         "epoch": 1,
-        "step": 72,
-        "fingerprint": "8aad55dbff242714f96ad240e55416bdb80f5ec666339822548cc6388bc064c2",
-        "score": 0.8863636363636364
+        "fingerprint": "0479579d131f021f08a0465021967eb0337691c3833550f2dd8d2902171e0272",
+        "score": 0.8257575757575758
       },
       {
         "name": "checkpoint-144",
         "epoch": 2,
-        "step": 144,
-        "fingerprint": "875803cf59f8af212aa9aff871b54ae277fb41f8e45bc78adf2eaf590767debe",
+        "fingerprint": "5f2687d55d011fd0cfd5889bdd68fab02d916d25e37d578969769d88748c8387",
         "score": 0.9393939393939394
       },
       {
         "name": "checkpoint-216",
         "epoch": 3,
-        "step": 216,
-        "fingerprint": "a3e279f7e6e05e75c39022a338608a83d4fdcd0bf9f4e7b4e8c50d9b7d76fd3d",
-        "score": 0.9242424242424242
+        "fingerprint": "025f636694ba08259f86d8466b3dbec80d6b98655214e078b7d10566aceb1152",
+        "score": 0.9696969696969697
       }
     ],
     "reports": [
       {
-        "path": "/home/hdd/mengx/yigraph-prep/server/supp07-20261207/records/supp07-writer-r2-v2-20261208/evaluation/writer/checkpoint-72.score.json",
-        "sha256": "4be0bcad9d5ab38fc6d2300d5f4394f16ccfeedfaa43af42838909d977412f98"
+        "path": "/home/hdd/mengx/yigraph-prep/real-graph-rag-runs-20261211/evaluations/writer/epoch-1.semantic.score.json",
+        "sha256": "b81e16ca55246c27bd61d682f7f25913469662aff1bd571beef285f73481c8fe"
       },
       {
-        "path": "/home/hdd/mengx/yigraph-prep/server/supp07-20261207/records/supp07-writer-r2-v2-20261208/evaluation/writer/checkpoint-144.score.json",
-        "sha256": "83777cfeb1de5beb35156d022adb1ab4e2a71e9373796ffff683b3d5d5897709"
+        "path": "/home/hdd/mengx/yigraph-prep/real-graph-rag-runs-20261211/evaluations/writer/epoch-2.semantic.score.json",
+        "sha256": "0c39d6d73742c6d62159516a1744be01d91fbc1c23e5d75061e9270f37ec3cd8"
       },
       {
-        "path": "/home/hdd/mengx/yigraph-prep/server/supp07-20261207/records/supp07-writer-r2-v2-20261208/evaluation/writer/checkpoint-216.score.json",
-        "sha256": "8cbcf6830e70ce266bf7af59b551d22c5054438e088dc78635f49590a23b2052"
+        "path": "/home/hdd/mengx/yigraph-prep/real-graph-rag-runs-20261211/evaluations/writer/epoch-3.semantic.score.json",
+        "sha256": "4d3931039b52f26451eded01c85881dfdf08559a6b29b6cad6983d1d635f95a1"
       }
     ]
   },
@@ -65,11 +61,11 @@
   "format": "PEFT LoRA; Ollama import not validated",
   "files": {
     "adapter_config.json": {
-      "sha256": "c5592f4666e6f61bbafabba6debdd80db2ce6dc0a082b9f213a357b1ea8ad371",
+      "sha256": "1745abb62b5048900a206b3a6af7d3a55158182f22f42fa890b04283df6a5127",
       "bytes": 1288
     },
     "adapter_model.safetensors": {
-      "sha256": "3d3845ab83d3f8e4d3f8ec17f5441e5fde8db5de3299453f1a378aa529ca9f8d",
+      "sha256": "8d31e1b1905ae0f1527060d78533bcdfeafd24d7ba79d4706458131e0602ba7e",
       "bytes": 67332688
     },
     "chat_template.jinja": {

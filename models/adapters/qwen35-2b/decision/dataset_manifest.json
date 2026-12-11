@@ -1,0 +1,159 @@
+{
+  "schema_version": 1,
+  "role": "decision",
+  "projection": {
+    "version": "yigraph-decision-compact-v1",
+    "implementation_sha256": "c62d99be341fdfc2ace82e7246c37207e4f03ecaa22e9b020d640d0a9eb94387"
+  },
+  "max_length_checked": 81920,
+  "tokenizer_check": {
+    "audit_only": true,
+    "tokenizer_json_sha256": "a5cd9732badce41de57e6efce8302930ded1c1188c5f81feb2bd6c24c4a1941f",
+    "official_template_sha256": "273d8e0e683b885071fb17e08d71e5f2a5ddfb5309756181681de4f5a1822d80"
+  },
+  "native_tokenizer_check_required_before_training": true,
+  "heldout_dataset": "ArxivCitations2005",
+  "split_leakage": {
+    "case_id": {
+      "train_values": 798,
+      "validation_values": 132,
+      "overlap": 0
+    },
+    "dataset": {
+      "train_values": 5,
+      "validation_values": 1,
+      "overlap": 0
+    },
+    "graph_id": {
+      "train_values": 274,
+      "validation_values": 52,
+      "overlap": 0
+    },
+    "question_group": {
+      "train_values": 214,
+      "validation_values": 52,
+      "overlap": 0
+    },
+    "input_sha256": {
+      "train_values": 2606,
+      "validation_values": 545,
+      "overlap": 0
+    }
+  },
+  "optional_training_algorithms": 226,
+  "source_manifest_sha256": "e87b27378aa9308808f48b1144f46b17c3a287ec5adbc825f162b7cb858bdfa8",
+  "sources": {
+    "train": {
+      "path": "decision.train.jsonl",
+      "sha256": "bd224922958cfa50e2756ada8272485b2649ce77837dd8a09ff8dadfef1451f9",
+      "rows": 2380
+    },
+    "validation": {
+      "path": "decision.validation.jsonl",
+      "sha256": "f13ba78d7c35bbac01a27ec17ebbc197caa9f652d4a9475ebe22476135e987da",
+      "rows": 545
+    },
+    "references": {
+      "path": "algorithm_reference.train.jsonl.gz",
+      "sha256": "1026d9ca623e681a4e505ee9828ac91485a0056535b5ff756c112e55e381bfed",
+      "rows": 226
+    }
+  },
+  "splits": {
+    "train": {
+      "path": "train.jsonl",
+      "sha256": "fedd19278105a4dae905e89671524e9c05bbac65b242f3b24de03d5f7c600f46",
+      "rows": 2380,
+      "audit_path": "train.audit.jsonl",
+      "audit_sha256": "83e17dff1094f535b9b230592363be882e0b41d2b528ce619c4533ce4aa2fa82",
+      "tokens": {
+        "rows": 2380,
+        "minimum": 1248,
+        "median": 16522,
+        "maximum": 76663
+      },
+      "tasks": {
+        "next_action": 1656,
+        "completion_review": 724
+      }
+    },
+    "validation": {
+      "path": "validation.jsonl",
+      "sha256": "5e94d23e490704045d9739f6675187321c4c718c06258bae665848f305bf1468",
+      "rows": 545,
+      "audit_path": "validation.audit.jsonl",
+      "audit_sha256": "ba832e7e2963464e2814e650d512e63bb162e3bc8a3ab743a7347fe272d64428",
+      "tokens": {
+        "rows": 545,
+        "minimum": 1337,
+        "median": 16680,
+        "maximum": 34427
+      },
+      "tasks": {
+        "next_action": 389,
+        "completion_review": 156
+      }
+    },
+    "references": {
+      "path": "references.jsonl",
+      "sha256": "36861dfe2edfb295be2c1a0fc63dea89a646bf6fe7631d091ffbc8bc49157d2f",
+      "rows": 226,
+      "audit_path": "references.audit.jsonl",
+      "audit_sha256": "1f1bcf72a8c82a21cd747963eb137cbfa904aee7628f2f810b1d1ac4af0cd960",
+      "tokens": {
+        "rows": 226,
+        "minimum": 15010,
+        "median": 15606,
+        "maximum": 18637
+      },
+      "tasks": {
+        "next_action": 226
+      }
+    },
+    "train_with_references": {
+      "path": "train_with_references.jsonl",
+      "sha256": "f21b3d305ba38e7b486e1052811de7138fdda5ce2849fa55ee03a32e66eaa4ae",
+      "rows": 2606,
+      "audit_path": "train_with_references.audit.jsonl",
+      "audit_sha256": "00c242bdf6b352800c2a7dd36abbb03efb658b20d664dff056ae6740b9ca1756",
+      "tokens": {
+        "rows": 2606,
+        "minimum": 1248,
+        "median": 16031,
+        "maximum": 76663
+      },
+      "tasks": {
+        "next_action": 1882,
+        "completion_review": 724
+      }
+    }
+  },
+  "targets_unchanged": false,
+  "target_normalizations": 3,
+  "computation_targets_unchanged": true,
+  "normalization_rules": [
+    "canonical_finish_controller_ignored_fields_v1"
+  ],
+  "rows_dropped": 0,
+  "truncation_applied": false,
+  "prompt_reprojection": {
+    "version": "20261211-rag-role-prompts-v1",
+    "role": "decision",
+    "template_sha256": "6c8a3e748ac8bfc01b668174df102cdb748a437eb61c30e186c6f7fe5954753a",
+    "rows_affected": {
+      "train": 1648,
+      "validation": 389,
+      "references": 226,
+      "train_with_references": 1874
+    },
+    "rows_added": 0,
+    "targets_unchanged": true,
+    "graph_rag_supplement": {
+      "version": "20261211-graph-rag-sft-v1",
+      "rows_added_by_task": {
+        "next_action": 8,
+        "completion_review": 4
+      }
+    }
+  }
+}

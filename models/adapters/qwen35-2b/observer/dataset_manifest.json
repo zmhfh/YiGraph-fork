@@ -1,0 +1,117 @@
+{
+  "schema_version": 1,
+  "role": "observer",
+  "projection": {
+    "version": "none",
+    "implementation_sha256": "c62d99be341fdfc2ace82e7246c37207e4f03ecaa22e9b020d640d0a9eb94387"
+  },
+  "max_length_checked": 32768,
+  "tokenizer_check": {
+    "audit_only": true,
+    "tokenizer_json_sha256": "a5cd9732badce41de57e6efce8302930ded1c1188c5f81feb2bd6c24c4a1941f",
+    "official_template_sha256": "273d8e0e683b885071fb17e08d71e5f2a5ddfb5309756181681de4f5a1822d80"
+  },
+  "native_tokenizer_check_required_before_training": true,
+  "heldout_dataset": "ArxivCitations2005",
+  "split_leakage": {
+    "case_id": {
+      "train_values": 572,
+      "validation_values": 132,
+      "overlap": 0
+    },
+    "dataset": {
+      "train_values": 5,
+      "validation_values": 1,
+      "overlap": 0
+    },
+    "graph_id": {
+      "train_values": 248,
+      "validation_values": 52,
+      "overlap": 0
+    },
+    "question_group": {
+      "train_values": 214,
+      "validation_values": 52,
+      "overlap": 0
+    },
+    "input_sha256": {
+      "train_values": 2262,
+      "validation_values": 485,
+      "overlap": 0
+    }
+  },
+  "optional_training_algorithms": 0,
+  "source_manifest_sha256": "5cbc66b780509c7b55cbf7db0551202b210c1715f2a04e15b0cf33b03d839fda",
+  "sources": {
+    "train": {
+      "path": "observer.train.jsonl",
+      "sha256": "75403467857994af507b65dce370a45178d91b1b67710786b45cc6689d2c61ae",
+      "rows": 2262
+    },
+    "validation": {
+      "path": "observer.validation.jsonl",
+      "sha256": "d92bd248a2c1737d383a9b851a512b479644f6ee496a53111e9216e91e5d5635",
+      "rows": 485
+    }
+  },
+  "splits": {
+    "train": {
+      "path": "train.jsonl",
+      "sha256": "0e6592d131ffedd46cdb9762416829a38c9178eabfad55e82b931041b68efd92",
+      "rows": 2262,
+      "audit_path": "train.audit.jsonl",
+      "audit_sha256": "35e77c1194d49792b70b4dd704e6faf4497ce1f45c15ae7bdff9830391d28b30",
+      "tokens": {
+        "rows": 2262,
+        "minimum": 722,
+        "median": 2058,
+        "maximum": 24163
+      },
+      "tasks": {
+        "observe_tool": 1684,
+        "review_report": 578
+      }
+    },
+    "validation": {
+      "path": "validation.jsonl",
+      "sha256": "5172377f88faeba9a058ba48cfa43bc169f2468d741efe56ec14cc10fcf79c6f",
+      "rows": 485,
+      "audit_path": "validation.audit.jsonl",
+      "audit_sha256": "81285f2da9917ae488e550e42bd84c152823c410019a00d47cddc5d65b2c190d",
+      "tokens": {
+        "rows": 485,
+        "minimum": 737,
+        "median": 2177,
+        "maximum": 11996
+      },
+      "tasks": {
+        "observe_tool": 353,
+        "review_report": 132
+      }
+    }
+  },
+  "targets_unchanged": true,
+  "target_normalizations": 0,
+  "computation_targets_unchanged": true,
+  "normalization_rules": [],
+  "rows_dropped": 0,
+  "truncation_applied": false,
+  "prompt_reprojection": {
+    "version": "20261211-rag-role-prompts-v1",
+    "role": "observer",
+    "template_sha256": "f61c3631c1d1fc6fef65bbb11a1b5de7788114b595822d7eaf42c308d029f5e8",
+    "rows_affected": {
+      "train": 1680,
+      "validation": 353
+    },
+    "rows_added": 0,
+    "targets_unchanged": true,
+    "graph_rag_supplement": {
+      "version": "20261211-graph-rag-sft-v1",
+      "rows_added_by_task": {
+        "observe_tool": 4,
+        "review_report": 4
+      }
+    }
+  }
+}

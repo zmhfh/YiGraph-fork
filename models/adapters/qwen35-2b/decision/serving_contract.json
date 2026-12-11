@@ -2,62 +2,58 @@
   "schema_version": 1,
   "role": "decision",
   "base_fingerprint": "68836f46a9b93cac47f9b11513b871a61f631150d9aa85e070b738ef7a6cbee7",
-  "checkpoint": "checkpoint-975",
-  "checkpoint_fingerprint": "13851f16db02d1a86e77fea32d3be9ed461b327c9a3253a7e293889803ab2097",
+  "checkpoint": "checkpoint-978",
+  "checkpoint_fingerprint": "0ddb1beac77615d3b8b7704a6849afae40500e15ba1af1f0ba233dcfa024f9e3",
   "projection": {
     "version": "yigraph-decision-compact-v1",
     "implementation_sha256": "c62d99be341fdfc2ace82e7246c37207e4f03ecaa22e9b020d640d0a9eb94387"
   },
   "enable_thinking": false,
-  "dataset_manifest_sha256": "509c55f1eb8e05a8e2ffd7e693a14aa09170709478370c9af0dac09b92c09c33",
+  "dataset_manifest_sha256": "3b25c5bad983b434fbc4753d2e292412ba874e06f6b9041424e34304156e1b32",
   "selection": {
-    "status": "selected_not_exported",
-    "metric": "semantic_success_rate",
+    "status": "selected_exported",
+    "metric": "reference_match_rate",
     "role": "decision",
-    "selection_basis": "executed_goal_checks",
-    "tie_break": "earliest_epoch",
+    "selection_basis": "fixed_state_execution_validation",
+    "tie_break": "highest_metric_then_latest_epoch",
     "selected": {
-      "name": "checkpoint-975",
+      "name": "checkpoint-978",
       "epoch": 3,
-      "step": 975,
-      "fingerprint": "13851f16db02d1a86e77fea32d3be9ed461b327c9a3253a7e293889803ab2097",
-      "score": 0.8642201834862385
+      "fingerprint": "0ddb1beac77615d3b8b7704a6849afae40500e15ba1af1f0ba233dcfa024f9e3",
+      "score": 0.8605504587155963
     },
     "scores": [
       {
-        "name": "checkpoint-325",
+        "name": "checkpoint-326",
         "epoch": 1,
-        "step": 325,
-        "fingerprint": "d1faa95a19ba057f211ec7706d5855a2d7ff9779f46094a7821f7755473cb29d",
-        "score": 0.8110091743119267
+        "fingerprint": "ebd4859f6fb84e8d9bfb62826ecb2d04aad56823b173bb7f7af0b662b1011f02",
+        "score": 0.7577981651376147
       },
       {
-        "name": "checkpoint-650",
+        "name": "checkpoint-652",
         "epoch": 2,
-        "step": 650,
-        "fingerprint": "e60a50288d5da6ebcba8b984d65dae4c08a12d14f5b14c8f7e83814bfe7f758e",
-        "score": 0.8587155963302753
+        "fingerprint": "4ddefb78bffca691d0c72bfeee5e47eaa394c3313bebde2b7d2b08a830f15160",
+        "score": 0.8385321100917431
       },
       {
-        "name": "checkpoint-975",
+        "name": "checkpoint-978",
         "epoch": 3,
-        "step": 975,
-        "fingerprint": "13851f16db02d1a86e77fea32d3be9ed461b327c9a3253a7e293889803ab2097",
-        "score": 0.8642201834862385
+        "fingerprint": "0ddb1beac77615d3b8b7704a6849afae40500e15ba1af1f0ba233dcfa024f9e3",
+        "score": 0.8605504587155963
       }
     ],
     "reports": [
       {
-        "path": "/home/hdd/mengx/yigraph-prep/server/supp07-20261207/records/supp07-decision-r2-v2-20261208/evaluation/decision/checkpoint-325.score.json",
-        "sha256": "05605d3d8f36a6a5ee20348321f3cb50566eff1c51abd9f4377846e1a9717a0f"
+        "path": "/home/hdd/mengx/yigraph-prep/real-graph-rag-runs-20261211/evaluations/decision/epoch-1.score.json",
+        "sha256": "4e305f52955bcc68c44f598318f276247eb0aa8a61773efbdd353122f220b307"
       },
       {
-        "path": "/home/hdd/mengx/yigraph-prep/server/supp07-20261207/records/supp07-decision-r2-v2-20261208/evaluation/decision/checkpoint-650.score.json",
-        "sha256": "b3913fcb3b26e1c1a03c5890f7c337347a8506e736af3db7b37a0702f8072652"
+        "path": "/home/hdd/mengx/yigraph-prep/real-graph-rag-runs-20261211/evaluations/decision/epoch-2.score.json",
+        "sha256": "b3a5ddafc8dea87eba90359372bb06cc3d9e06f86bdea8dd4ec45597e92cb999"
       },
       {
-        "path": "/home/hdd/mengx/yigraph-prep/server/supp07-20261207/records/supp07-decision-r2-v2-20261208/evaluation/decision/checkpoint-975.score.json",
-        "sha256": "33f96f5790db15c6f09b48800e6a4adfb1fce938ae65d21c8562967d6a45b054"
+        "path": "/home/hdd/mengx/yigraph-prep/real-graph-rag-runs-20261211/evaluations/decision/epoch-3.score.json",
+        "sha256": "5c8657d71277c4bded3a4219d92f5c35eb38108454884e1d6a0502e862c6d679"
       }
     ]
   },
@@ -65,11 +61,11 @@
   "format": "PEFT LoRA; Ollama import not validated",
   "files": {
     "adapter_config.json": {
-      "sha256": "8da3701a93c957e7abe36bc4b19d0055f877377abcfd2c915c308bc35c50ea8b",
+      "sha256": "1eb66610e08132f7fbf5b9bf430f5aaed72ca14a140fd7f796a6b34ab911506e",
       "bytes": 1288
     },
     "adapter_model.safetensors": {
-      "sha256": "6027ddda7c9208470c10aef15b8854516676ef203c77ae828027803be9182dbf",
+      "sha256": "2031c3f8945d65b5c618787b3ec1454f0a322721c22158df8cbdf610a2fa7efb",
       "bytes": 67332688
     },
     "chat_template.jinja": {

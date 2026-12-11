@@ -1,0 +1,105 @@
+{
+  "schema_version": 1,
+  "role": "writer",
+  "projection": {
+    "version": "none",
+    "implementation_sha256": "c62d99be341fdfc2ace82e7246c37207e4f03ecaa22e9b020d640d0a9eb94387"
+  },
+  "max_length_checked": 32768,
+  "tokenizer_check": {
+    "audit_only": true,
+    "tokenizer_json_sha256": "a5cd9732badce41de57e6efce8302930ded1c1188c5f81feb2bd6c24c4a1941f",
+    "official_template_sha256": "273d8e0e683b885071fb17e08d71e5f2a5ddfb5309756181681de4f5a1822d80"
+  },
+  "native_tokenizer_check_required_before_training": true,
+  "heldout_dataset": "ArxivCitations2005",
+  "split_leakage": {
+    "case_id": {
+      "train_values": 572,
+      "validation_values": 132,
+      "overlap": 0
+    },
+    "dataset": {
+      "train_values": 5,
+      "validation_values": 1,
+      "overlap": 0
+    },
+    "graph_id": {
+      "train_values": 248,
+      "validation_values": 52,
+      "overlap": 0
+    },
+    "question_group": {
+      "train_values": 214,
+      "validation_values": 52,
+      "overlap": 0
+    },
+    "input_sha256": {
+      "train_values": 575,
+      "validation_values": 132,
+      "overlap": 0
+    }
+  },
+  "optional_training_algorithms": 0,
+  "source_manifest_sha256": "40d8823565a003cad02e0ec4feae8b8cbf7bfc637d45c686c3ae7f28de53ceb2",
+  "sources": {
+    "train": {
+      "path": "writer.train.jsonl",
+      "sha256": "667eadd9d99492fa9dca06ce6285d637a500f27558c8043b345037c1d180583f",
+      "rows": 575
+    },
+    "validation": {
+      "path": "writer.validation.jsonl",
+      "sha256": "dbdc6b9646d108c6f5c4c8fc55fe40a3512faa70c80766d01cadda3cb13cb22c",
+      "rows": 132
+    }
+  },
+  "splits": {
+    "train": {
+      "path": "train.jsonl",
+      "sha256": "2e90e9cc4da05e24f0edf7a0928545ad6d7c8af953eb1801449b4d4a8eaa9a2d",
+      "rows": 575,
+      "audit_path": "train.audit.jsonl",
+      "audit_sha256": "768044dfcc0f1306e5c8babc4518451c085285ca8c8794a2fd7ccd1a0e2f78c3",
+      "tokens": {
+        "rows": 575,
+        "minimum": 1653,
+        "median": 5468,
+        "maximum": 28396
+      },
+      "tasks": {
+        "write_report": 575
+      }
+    },
+    "validation": {
+      "path": "validation.jsonl",
+      "sha256": "e2a440d88f9428add8a0b6a42002ef32185c34483e9dd10497cb589b7210ab4a",
+      "rows": 132,
+      "audit_path": "validation.audit.jsonl",
+      "audit_sha256": "fc4ad113354880b127bc09592b03e5b64cdc76111c6c269a2e177695268ede58",
+      "tokens": {
+        "rows": 132,
+        "minimum": 1868,
+        "median": 5097,
+        "maximum": 14970
+      },
+      "tasks": {
+        "write_report": 132
+      }
+    }
+  },
+  "targets_unchanged": true,
+  "target_normalizations": 0,
+  "computation_targets_unchanged": true,
+  "normalization_rules": [],
+  "rows_dropped": 0,
+  "truncation_applied": false,
+  "prompt_reprojection": {
+    "graph_rag_supplement": {
+      "version": "20261211-graph-rag-sft-v1",
+      "rows_added_by_task": {
+        "write_report": 4
+      }
+    }
+  }
+}

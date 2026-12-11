@@ -5,9 +5,14 @@ roles in the current server experiment:
 
 | directory | role | validation selection |
 | --- | --- | --- |
-| `decision/` | Decision | checkpoint-975, semantic success 86.42% |
-| `observer/` | Observer | checkpoint-846, semantic success 99.38% |
-| `writer/` | Writer | checkpoint-144, semantic success 93.94% |
+| `decision/` | Decision | checkpoint-978, schema validity 99.27%, reference routing 86.06% |
+| `observer/` | Observer | checkpoint-849, semantic success 99.38% |
+| `writer/` | Writer | checkpoint-216, semantic success 96.97% |
+
+These adapters were selected from the 2026-12-11 real GraphRAG-supervised
+training package. Decision is selected by fixed-state routing because its
+reference validator does not assign a semantic success score; Observer and
+Writer are selected by independently verified semantic success.
 
 All three adapters share the reviewed Qwen3.5-2B base model fingerprint
 `68836f46a9b93cac47f9b11513b871a61f631150d9aa85e070b738ef7a6cbee7`.
