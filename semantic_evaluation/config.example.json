@@ -1,0 +1,9 @@
+{
+  "python": "/absolute/path/to/train-env/bin/python",
+  "runtime_root": "/absolute/path/to/yigraph-adapter-training-runtime",
+  "master_root": "/absolute/path/to/supervision-package/master",
+  "tools_root": "/absolute/path/to/supervision-package/tools",
+  "project_root": "/absolute/path/to/YiGraph-runtime",
+  "templates_path": "templates.json",
+  "timeout": 60
+}

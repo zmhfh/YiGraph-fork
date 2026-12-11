@@ -1,0 +1,27 @@
+{
+  "suite_version": "20261211-v1",
+  "created_for": "YiGraph Decision/Observer/Writer fixed-state semantic_success_rate",
+  "sources": {
+    "shared_role_validator": {
+      "original_path": "/home/hdd/mengx/yigraph-prep/server/supp07-20261207/role_validator.py",
+      "suite_path": "role_validator.py",
+      "sha256": "b1a02e8ebf187f75cbbdaa09d19058ca3ca8941d690992b4060b92ad9b91b06f"
+    },
+    "decision_validator": {
+      "original_path": "/home/hdd/mengx/yigraph-prep/server/supp07-20261207/decision_semantic_validator.py",
+      "suite_path": "decision/validator.py",
+      "sha256": "041ad2142af464a267e9e0bfa8bdbddc9f8a9ef774271959a9d39998f71d55dd"
+    },
+    "prompt_templates": {
+      "original_path": "/home/hdd/mengx/yigraph-prep/datasets/yigraph-multilora-data-20261211-ragprompts-real-supervised/templates.json",
+      "suite_path": "templates.json",
+      "sha256": "f7650be1ca7a6530e9fbaa898d4f014a6539c8a75ee9f8a9a09837fe45c01eaf"
+    }
+  },
+  "notes": [
+    "Observer and Writer share role_validator.py.",
+    "Observer/validator.py accepts only the audited 20261211 fixed-prompt replacement.",
+    "Decision/validator.py is self-contained and follows recorded successful execution routes.",
+    "The suite is stored separately under the YiGraph semantic_evaluation directory and does not modify application serving code."
+  ]
+}

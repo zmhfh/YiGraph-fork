@@ -1,0 +1,28 @@
+{
+  "tested_at": "2026-12-12",
+  "scope": "relocated project semantic_evaluation unified CLI test on selected fixed-state predictions",
+  "results": {
+    "decision": {
+      "predictions": "/home/hdd/mengx/yigraph-prep/real-graph-rag-runs-20261211/evaluations/decision/epoch-3.predictions.jsonl",
+      "checkpoint": "checkpoint-978",
+      "rows": 545,
+      "error_rows": 4,
+      "semantic_success_rate": 0.8623853211009175
+    },
+    "observer": {
+      "predictions": "/home/hdd/mengx/yigraph-prep/real-graph-rag-runs-20261211/evaluations/observer/epoch-3.predictions.jsonl",
+      "checkpoint": "checkpoint-849",
+      "rows": 485,
+      "error_rows": 0,
+      "semantic_success_rate": 0.9938144329896907
+    },
+    "writer": {
+      "predictions": "/home/hdd/mengx/yigraph-prep/real-graph-rag-runs-20261211/evaluations/writer/epoch-3.predictions.jsonl",
+      "checkpoint": "checkpoint-216",
+      "rows": 132,
+      "error_rows": 0,
+      "semantic_success_rate": 0.9696969696969697
+    }
+  },
+  "verification": "All three values matched the independently produced role-specific score reports through the relocated unified CLI."
+}
