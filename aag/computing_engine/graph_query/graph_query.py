@@ -774,7 +774,9 @@ class Neo4jGraphClient:
                     prop = self._sanitize_property_key(field)
                     return_parts.append(f"t.`{prop}` AS {prop}")
             
-            return_clause = "RETURN " + ", ".join(return_parts)
+            # Repeated projections must not create duplicate result columns.
+            # Keep all relationship rows, including parallel records.
+            return_clause = "RETURN " + ", ".join(dict.fromkeys(return_parts))
         else:
             # 返回整个关系和节点
             return_clause = "RETURN from, t AS relationship, to"

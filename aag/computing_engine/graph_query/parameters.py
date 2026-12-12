@@ -118,6 +118,19 @@ def normalize_query_parameters(query_type: str, params: Dict[str, Any], schema: 
         if result.get("amount_field") and result["amount_field"] not in rel_fields:
             raise ValueError(f"Unknown relationship amount property '{result['amount_field']}'; available={sorted(rel_fields)}")
 
+    if query_type == "aggregation_query":
+        aggregate = str(result.get("aggregate_type", "COUNT")).upper()
+        aggregate_field = result.get("aggregate_field")
+        group_property = result.get("group_by_property")
+        if group_property and not result.get("rel_type"):
+            if group_property not in node_fields:
+                raise ValueError(f"Unknown node grouping property '{group_property}'; available={sorted(node_fields)}")
+            if aggregate != "COUNT" and aggregate_field and aggregate_field not in node_fields:
+                raise ValueError(f"Unknown node aggregation property '{aggregate_field}'; available={sorted(node_fields)}. Relationship properties require group_by_node and rel_type.")
+        elif result.get("group_by_node") and result.get("rel_type"):
+            if aggregate != "COUNT" and aggregate_field and aggregate_field not in rel_fields:
+                raise ValueError(f"Unknown relationship aggregation property '{aggregate_field}'; available={sorted(rel_fields)}")
+
     def field(value, neighbor=False):
         value = str(value)
         if "." not in value and value not in node_fields and value not in rel_fields:
@@ -129,7 +142,7 @@ def normalize_query_parameters(query_type: str, params: Dict[str, Any], schema: 
             raise ValueError("return_fields accepts property references, not expressions or AS aliases; use numeric_analysis for calculations")
         if "." in value:
             prefix, prop = value.split(".", 1)
-            prefix = {"a": "start", "b": "nbr" if neighbor else "end", "from": "start", "to": "end", "t": "rel", "r": "rel",
+            prefix = {"a": "start", "b": "nbr" if neighbor else "end", "from": "start", "to": "nbr" if neighbor else "end", "t": "rel", "r": "rel",
                       "firstRel": "rel", "neighbor": "nbr"}.get(prefix, prefix)
         else:
             prop = value

@@ -83,7 +83,19 @@ def normalize_parameters(
             base_type = expected_type.split(',')[0].strip()
 
             original_type = type(param_value).__name__
-            converted_value = _smart_convert(param_value, base_type, param_name, log = log)
+            # A union such as "node, iterable of nodes" also accepts a JSON
+            # list. Keep that selection instead of stringifying the whole list.
+            node_collection = (
+                base_type.lower() == "node"
+                and isinstance(param_value, list)
+                and any(kind in expected_type.lower()
+                        for kind in ("iterable of nodes", "list of nodes"))
+            )
+            if node_collection:
+                converted_value = [_smart_convert(node, "node", param_name, log=log)
+                                   for node in param_value]
+            else:
+                converted_value = _smart_convert(param_value, base_type, param_name, log=log)
             
             if type(converted_value).__name__ != original_type:
                 log.info(
