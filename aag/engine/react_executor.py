@@ -10,6 +10,7 @@ it never determines which action runs next.
 from __future__ import annotations
 
 import json
+import asyncio
 import inspect
 import logging
 import time
@@ -122,7 +123,8 @@ class ReActExecutor:
         self.max_steps = max(1, int(self.config.get("max_steps", 8)))
         self.max_retries_per_action = max(0, int(self.config.get("max_retries_per_action", 2)))
         self.observation_chars = max(500, int(self.config.get("observation_chars", 6000)))
-        self.timeout_seconds = max(1, float(self.config.get("timeout_seconds", 300)))
+        timeout = self.config.get("timeout_seconds", 300)
+        self.timeout_seconds = None if timeout is None or float(timeout) <= 0 else max(0.001, float(timeout))
         configured_limit = self.config.get('available_tools_limit')
         self.available_tools_limit = max(1, int(configured_limit)) if configured_limit is not None else None
 
@@ -131,6 +133,7 @@ class ReActExecutor:
         self._artifact_counter = 0
         self._action_attempts: Dict[str, int] = {}
         self._seen_actions: Set[str] = set()
+        self._writer_call_records: List[Dict[str, Any]] = []
 
     async def run(
         self,
@@ -139,6 +142,38 @@ class ReActExecutor:
         dataset: Optional[str] = None,
         constraints: Optional[List[str]] = None,
         graph_schema: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        deadline = asyncio.timeout(self.timeout_seconds)
+        try:
+            async with deadline:
+                return await self._run(goal, dataset=dataset, constraints=constraints, graph_schema=graph_schema)
+        except TimeoutError:
+            if not deadline.expired():
+                raise
+            state = self._state
+            if state is None:
+                raise
+            state.status, state.termination_reason = "incomplete", "timeout"
+            state.missing_goals = list(state.checklist) or [goal]
+            self._record("stop", {"step": state.step, "status": state.status,
+                                  "termination_reason": "timeout", "missing_goals": state.missing_goals})
+            report = "分析未完成：已达到本次运行时限；已保存实际执行证据。"
+            self._record("finish", {"step": state.step, "status": state.status,
+                                    "termination_reason": "timeout", "report": report})
+            dag = GraphWorkflowDAG.from_react_trace(self.events)
+            return {"analysis_result": report, "analysis_status": state.status,
+                    "termination_reason": "timeout", "missing_goals": state.missing_goals,
+                    "run_id": state.run_id, "dag_info": dag.get_dag_info(),
+                    "react_trace": list(self.events), "state": state.prompt_view(self.observation_chars)}
+
+    async def _call_role(self, method_name, **kwargs):
+        caller = getattr(self.reasoner, "call_react_async", None)
+        result = (caller(method_name, **kwargs) if callable(caller)
+                  else getattr(self.reasoner, method_name)(**kwargs))
+        return await result if inspect.isawaitable(result) else result
+
+    async def _run(
+        self, goal: str, *, dataset=None, constraints=None, graph_schema=None,
     ) -> Dict[str, Any]:
         state = RunState(
             goal=goal,
@@ -153,6 +188,7 @@ class ReActExecutor:
         self.events.clear()
         self._action_attempts.clear()
         self._seen_actions.clear()
+        self._writer_call_records.clear()
         self._event_counter = self._artifact_counter = 0
         self._record("start", {
             "goal": goal,
@@ -165,18 +201,18 @@ class ReActExecutor:
             state.step = step
             state.budget = {
                 "remaining_steps": self.max_steps - step,
-                "remaining_seconds": max(0, round(self.timeout_seconds - (time.monotonic() - state.started_at), 1)),
+                "remaining_seconds": (max(0, round(self.timeout_seconds - (time.monotonic() - state.started_at), 1))
+                                      if self.timeout_seconds is not None else None),
             }
             if self._timed_out(state):
                 stop_reason = "timeout"
                 break
             self._emit_status("deciding", step)
             try:
-                decision_call = self.reasoner.react_decide(
+                decision = await self._call_role("react_decide",
                     goal=goal, state=state.prompt_view(self.observation_chars),
                     available_tools=self.available_tools(), graph_schema=graph_schema,
                 )
-                decision = await decision_call if inspect.isawaitable(decision_call) else decision_call
                 if not isinstance(decision, dict):
                     raise ValueError("Decision must be a JSON object")
                 action = self._normalize_action(decision.get("action"), decision)
@@ -305,10 +341,9 @@ class ReActExecutor:
             try:
                 capability_reader = getattr(self.computing_engine, "graph_query_capabilities", None)
                 schema = capability_reader().get("schema", {}) if callable(capability_reader) else {}
-                reviewed = reviewer(goal=state.goal, observations=preview(observations, items=30),
+                reviewed = await self._call_role("react_review_completion", goal=state.goal, observations=preview(observations, items=30),
                                     artifacts=state.prompt_view(self.observation_chars)["artifacts"],
                                     graph_schema=schema, mode=self._answer_mode(state))
-                reviewed = await reviewed if inspect.isawaitable(reviewed) else reviewed
                 if isinstance(reviewed, dict):
                     return reviewed
             except Exception as exc:
@@ -403,7 +438,7 @@ class ReActExecutor:
         return json.dumps(action, ensure_ascii=False, sort_keys=True, default=str)
 
     def _timed_out(self, state: RunState) -> bool:
-        return time.monotonic() - state.started_at >= self.timeout_seconds
+        return self.timeout_seconds is not None and time.monotonic() - state.started_at >= self.timeout_seconds
 
     def _adapter_for(self, role: str) -> Optional[str]:
         configured = self.config.get("adapters", {}) or {}
@@ -895,12 +930,11 @@ class ReActExecutor:
         observer = getattr(self.reasoner, "react_observe", None)
         if callable(observer):
             try:
-                observation_call = observer(
+                observation = await self._call_role("react_observe",
                     goal=goal, action=action, tool_result=self._bounded_result(result),
                     artifacts={key: {"summary": value.get("summary", ""), "evidence_scope": value.get("evidence_scope", {})}
                                for key, value in state.artifacts.items()},
                 )
-                observation = await observation_call if inspect.isawaitable(observation_call) else observation_call
                 if isinstance(observation, dict):
                     return observation
             except Exception:
@@ -951,19 +985,29 @@ class ReActExecutor:
                 )
                 reviewer = getattr(self.reasoner, "react_review_report", None)
                 for attempt in range(3):
-                    report_call = writer(**report_arguments)
-                    report = await report_call if inspect.isawaitable(report_call) else report_call
+                    record = {"adapter": self._adapter_for("writer"), "step": state.step,
+                              "attempt": attempt + 1, "started_at": time.time(), "status": "running"}
+                    self._writer_call_records.append(record)
+                    started = time.monotonic()
+                    try:
+                        report = await self._call_role("react_write_report", **report_arguments)
+                        record.update(status="completed", response_chars=len(report) if isinstance(report, str) else 0)
+                    except BaseException as exc:
+                        record.update(status="cancelled" if isinstance(exc, asyncio.CancelledError) else "failed",
+                                      error_type=type(exc).__name__, error=str(exc))
+                        raise
+                    finally:
+                        record["elapsed_seconds"] = round(time.monotonic() - started, 4)
                     if not isinstance(report, str) or not report.strip():
                         raise ValueError("The report writer returned no report")
                     if not callable(reviewer):
                         break
-                    review_call = reviewer(
+                    review = await self._call_role("react_review_report",
                         goal=goal,
                         report=report,
                         artifacts=report_arguments["artifacts"],
                         mode=answer_mode,
                     )
-                    review = await review_call if inspect.isawaitable(review_call) else review_call
                     if not isinstance(review, dict) or not isinstance(review.get("valid"), bool):
                         raise ValueError("Report review must return a boolean valid field")
                     citation_issues = self._retrieval_citation_issues(

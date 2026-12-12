@@ -36,14 +36,17 @@ reasoner:
         base_url: http://127.0.0.1:18080/v1/
         api_key: local-qwen-adapters
         model: decision
+        request_control: true
       qwen_observer:
         base_url: http://127.0.0.1:18080/v1/
         api_key: local-qwen-adapters
         model: observer
+        request_control: true
       qwen_writer:
         base_url: http://127.0.0.1:18080/v1/
         api_key: local-qwen-adapters
         model: writer
+        request_control: true
 retrieval:
   database:
     vector:

@@ -28,10 +28,13 @@ reasoner:
     adapters:
       qwen_decision:
         model: decision
+        request_control: true
       qwen_observer:
         model: observer
+        request_control: true
       qwen_writer:
         model: writer
+        request_control: true
       deepseek:
         base_url: https://api.deepseek.com/v1
         api_key_env: YIGRAPH_DEEPSEEK_API_KEY

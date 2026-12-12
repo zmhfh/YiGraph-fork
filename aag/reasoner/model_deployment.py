@@ -6,6 +6,7 @@ import json
 import re
 import requests # deepseek
 import logging
+import inspect
 from typing import Dict, Literal, Any, List, Optional
 from llama_index.core import Settings
 from llama_index.core.utils import print_text
@@ -21,6 +22,7 @@ from aag.reasoner.prompt_template.llm_prompt_en import *
 from aag.reasoner.prompt_template.llm_prompt_zh import *
 from aag.utils.parse_json import extract_json_from_response, parse_openai_json_response
 from aag.error_recovery.enhancer import enhance_prompt
+from aag.reasoner.local_requests import LocalRequest, current_request, run_local_call
 from aag.reasoner.prompt_template.react_prompts import (
     DECISION_INSTRUCTIONS, OBSERVER_INSTRUCTIONS, COMPLETION_INSTRUCTIONS, REPORT_INSTRUCTIONS,
     REPORT_REVIEW_INSTRUCTIONS,
@@ -676,6 +678,15 @@ class OpenAIEnv:
         if not api_key and spec.get("api_key_env"):
             api_key = os.environ.get(spec["api_key_env"])
         api_key = api_key or self.api_key
+        local_options = self.local_request_options(adapter)
+        if local_options is not None:
+            timeout = float(local_options.get("timeout_seconds", 3720))
+            key = (base_url, api_key, "managed_local", timeout)
+            if key not in self._adapter_clients:
+                self._adapter_clients[key] = openai.OpenAI(
+                    base_url=base_url, api_key=api_key, max_retries=0, timeout=timeout,
+                )
+            return self._adapter_clients[key]
         if base_url == self.base_url and api_key == self.api_key:
             return self.client
         key = (base_url, api_key)
@@ -685,6 +696,35 @@ class OpenAIEnv:
                 api_key=api_key,
             )
         return self._adapter_clients[key]
+
+    def local_request_options(self, adapter):
+        """Opt-in controls for our adapter server, never for external roles."""
+        spec = self._adapter_spec(adapter)
+        if not isinstance(spec, dict) or not spec.get("request_control"):
+            return None
+        options = spec["request_control"]
+        return options if isinstance(options, dict) else {}
+
+    def _complete_local(self, request_kwargs, adapter):
+        options = self.local_request_options(adapter)
+        client = self._client_for_adapter(adapter)
+        control = current_request.get() or LocalRequest()
+        control.bind(str(client.base_url), client.api_key,
+                     options.get("cancel_timeout_seconds", 60))
+        headers = dict(request_kwargs.get("extra_headers") or {})
+        headers["X-Request-ID"] = control.request_id
+        try:
+            response = client.chat.completions.create(**{**request_kwargs, "extra_headers": headers})
+        except Exception:
+            try:
+                control.cancel()
+            except Exception:
+                logger.exception("Local request %s cleanup failed", control.request_id)
+            raise
+        logger.info("Local adapter response request_id=%s adapter=%s usage=%s finish_reason=%s metrics=%s",
+                    control.request_id, adapter, response.usage,
+                    response.choices[0].finish_reason, getattr(response, "yigraph", None))
+        return response
 
     def execute_prompt(self, full_prompt: str, parse_json: bool = True,
                        response_format: Optional[Dict] = None,
@@ -721,7 +761,9 @@ class OpenAIEnv:
             flush=True,
         )
         try:
-            response = self._client_for_adapter(adapter).chat.completions.create(**request_kwargs)
+            response = (self._complete_local(request_kwargs, adapter)
+                        if self.local_request_options(adapter) is not None
+                        else self._client_for_adapter(adapter).chat.completions.create(**request_kwargs))
         except Exception as e:
             elapsed = time.perf_counter() - t0
             print(
@@ -785,7 +827,9 @@ class OpenAIEnv:
                 "temperature": self.temperature,
             }
             request_kwargs.update(self._request_overrides(adapter))
-            resp = self._client_for_adapter(adapter).chat.completions.create(**request_kwargs)
+            resp = (self._complete_local(request_kwargs, adapter)
+                    if self.local_request_options(adapter) is not None
+                    else self._client_for_adapter(adapter).chat.completions.create(**request_kwargs))
             text = resp.choices[0].message.content
             elapsed = time.perf_counter() - t0
             olen = len(text) if text else 0
@@ -1237,6 +1281,18 @@ class Reasoner:
             if "adapter" not in str(exc):
                 raise
             return self.env.execute_prompt(prompt, parse_json=parse_json)
+
+    async def call_react_async(self, method_name: str, **kwargs):
+        """Offload only managed local model calls; preserve external routing."""
+        roles = {"react_decide": "decision", "react_review_completion": "decision",
+                 "react_observe": "observer", "react_review_report": "observer",
+                 "react_write_report": "writer"}
+        method = getattr(self, method_name)
+        options = getattr(self.env, "local_request_options", None)
+        if method_name in roles and callable(options) and options(self.adapter_for(roles[method_name])) is not None:
+            return await run_local_call(method, **kwargs)
+        result = method(**kwargs)
+        return await result if inspect.isawaitable(result) else result
 
     def react_decide(
         self,
